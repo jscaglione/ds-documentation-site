@@ -77,7 +77,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { name } },
+      options: {
+        data: { name },
+        emailRedirectTo: `${window.location.origin}${import.meta.env.BASE_URL}login`,
+      },
     });
     if (error) throw new Error(error.message);
     // With email confirmation on, signUp returns a user but no session.

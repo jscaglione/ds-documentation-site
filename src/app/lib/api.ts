@@ -128,7 +128,7 @@ export function inviteUser(input: { email: string; name: string; role: UserRole 
   return invoke<{ id: string }>("admin-users", {
     action: "invite",
     ...input,
-    redirectTo: `${window.location.origin}/login`,
+    redirectTo: `${window.location.origin}${import.meta.env.BASE_URL}login`,
   });
 }
 
