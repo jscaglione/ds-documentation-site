@@ -1,6 +1,25 @@
-import { createContext, useContext, useEffect, useState, useCallback, ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, useCallback, ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase, isSupabaseConfigured, Profile, UserRole } from "../lib/supabase";
+import { supabase, isSupabaseConfigured, initialAuthCallback, Profile, UserRole } from "../lib/supabase";
+
+const RECOVERY_KEY = "ds-password-recovery";
+
+function readRecoveryFlag(): boolean {
+  try {
+    return sessionStorage.getItem(RECOVERY_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeRecoveryFlag(on: boolean) {
+  try {
+    if (on) sessionStorage.setItem(RECOVERY_KEY, "1");
+    else sessionStorage.removeItem(RECOVERY_KEY);
+  } catch {
+    // sessionStorage can throw in private mode; the in-memory flag still applies.
+  }
+}
 
 interface AuthContextValue {
   session: Session | null;
@@ -10,6 +29,12 @@ interface AuthContextValue {
   loading: boolean;
   canEdit: boolean;
   isAdmin: boolean;
+  /**
+   * True while a password-recovery session still needs a new password.
+   * Login must not send this session into the app.
+   */
+  passwordRecovery: boolean;
+  clearPasswordRecovery: () => void;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string, name: string) => Promise<{ needsConfirmation: boolean }>;
   signOut: () => Promise<void>;
@@ -22,6 +47,8 @@ const AuthContext = createContext<AuthContextValue>({
   loading: true,
   canEdit: false,
   isAdmin: false,
+  passwordRecovery: false,
+  clearPasswordRecovery: () => {},
   signIn: async () => {},
   signUp: async () => ({ needsConfirmation: false }),
   signOut: async () => {},
@@ -41,6 +68,44 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const landingChecked = useRef(false);
+
+  const clearPasswordRecovery = useCallback(() => {
+    writeRecoveryFlag(false);
+    setPasswordRecovery(false);
+  }, []);
+
+  const applyRecovery = useCallback((event: string, hasSession: boolean) => {
+    if (event === "PASSWORD_RECOVERY" && hasSession) {
+      landingChecked.current = true;
+      writeRecoveryFlag(true);
+      setPasswordRecovery(true);
+      return;
+    }
+    if (event === "SIGNED_OUT" || (event === "INITIAL_SESSION" && !hasSession)) {
+      landingChecked.current = true;
+      writeRecoveryFlag(false);
+      setPasswordRecovery(false);
+      return;
+    }
+    if (!hasSession) return;
+    // Decide once from the URL snapshot. Later events (USER_UPDATED, token
+    // refresh) must not turn the flag back on after the password is saved.
+    if (!landingChecked.current) {
+      landingChecked.current = true;
+      const fromHash =
+        initialAuthCallback.type === "recovery" &&
+        !initialAuthCallback.error &&
+        !initialAuthCallback.errorDescription;
+      if (fromHash || readRecoveryFlag()) {
+        writeRecoveryFlag(true);
+        setPasswordRecovery(true);
+        return;
+      }
+    }
+    if (readRecoveryFlag()) setPasswordRecovery(true);
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -48,13 +113,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     supabase.auth.getSession().then(async ({ data }) => {
       if (cancelled) return;
+      applyRecovery("INITIAL_SESSION", Boolean(data.session));
       setSession(data.session);
       setProfile(data.session ? await fetchProfile(data.session.user.id) : null);
       if (!cancelled) setLoading(false);
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange(async (_event, next) => {
+    const { data: sub } = supabase.auth.onAuthStateChange(async (event, next) => {
       if (cancelled) return;
+      applyRecovery(event, Boolean(next));
       setSession(next);
       setProfile(next ? await fetchProfile(next.user.id) : null);
       setLoading(false);
@@ -64,7 +131,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       sub.subscription.unsubscribe();
     };
-  }, []);
+  }, [applyRecovery]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) throw new Error("Supabase is not configured");
@@ -89,9 +156,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (!supabase) return;
+    clearPasswordRecovery();
     await supabase.auth.signOut();
     setProfile(null);
-  }, []);
+  }, [clearPasswordRecovery]);
 
   const role = profile?.role ?? null;
 
@@ -104,6 +172,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         canEdit: role === "admin" || role === "editor",
         isAdmin: role === "admin",
+        passwordRecovery,
+        clearPasswordRecovery,
         signIn,
         signUp,
         signOut,

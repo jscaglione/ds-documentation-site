@@ -2,33 +2,22 @@ import { useState, useEffect, FormEvent } from "react";
 import { useNavigate, useSearchParams, Link } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase, isSupabaseConfigured } from "../lib/supabase";
-import { Shield, Loader2 } from "lucide-react";
+import {
+  AuthError,
+  AuthFooterLink,
+  AuthNotice,
+  AuthShell,
+  AuthSubmitButton,
+  AuthTitle,
+  AuthUnconfigured,
+  authInputStyle,
+  authLabelStyle,
+} from "../components/AuthShell";
 
 type Mode = "signin" | "signup" | "set-password";
 
-const inputStyle: React.CSSProperties = {
-  width: "100%",
-  fontFamily: "var(--font-sans)",
-  fontSize: "0.875rem",
-  padding: "9px 11px",
-  border: "1px solid var(--border)",
-  borderRadius: "var(--radius)",
-  background: "var(--card)",
-  color: "var(--foreground)",
-  outline: "none",
-};
-
-const labelStyle: React.CSSProperties = {
-  display: "block",
-  fontFamily: "var(--font-sans)",
-  fontSize: "0.75rem",
-  fontWeight: 600,
-  color: "var(--foreground)",
-  marginBottom: "5px",
-};
-
 export function LoginPage() {
-  const { session, loading, signIn, signUp } = useAuth();
+  const { session, loading, signIn, signUp, passwordRecovery } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = params.get("next") || "/";
@@ -41,20 +30,29 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Invite and recovery links land here with a token in the URL hash;
-  // supabase-js consumes it and creates a session, then a password is needed.
+  // Recovery links belong on /reset-password. Invite and signup links still
+  // finish here: supabase-js consumes the hash and a password is required.
+  useEffect(() => {
+    if (passwordRecovery || /type=recovery/.test(window.location.hash)) {
+      navigate(`/reset-password${window.location.search}${window.location.hash}`, { replace: true });
+    }
+  }, [passwordRecovery, navigate]);
+
   useEffect(() => {
     const hash = window.location.hash;
-    if (/type=(invite|recovery|signup)/.test(hash)) {
+    if (/type=(invite|signup)/.test(hash)) {
       setMode("set-password");
       setNotice("Choose a password to finish setting up your account.");
     }
   }, []);
 
   // Already signed in with nothing left to do — go where you were headed.
+  // A recovery session is sent to /reset-password above instead.
   useEffect(() => {
-    if (!loading && session && mode !== "set-password") navigate(next, { replace: true });
-  }, [loading, session, mode, next, navigate]);
+    if (loading || passwordRecovery) return;
+    if (/type=recovery/.test(window.location.hash)) return;
+    if (session && mode !== "set-password") navigate(next, { replace: true });
+  }, [loading, session, mode, next, navigate, passwordRecovery]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -87,17 +85,7 @@ export function LoginPage() {
     }
   }
 
-  if (!isSupabaseConfigured) {
-    return (
-      <Shell>
-        <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.875rem", color: "var(--muted-foreground)", margin: 0, lineHeight: 1.6 }}>
-          Supabase is not configured. Add <code style={{ fontFamily: "var(--font-mono)" }}>VITE_SUPABASE_URL</code> and{" "}
-          <code style={{ fontFamily: "var(--font-mono)" }}>VITE_SUPABASE_ANON_KEY</code> to{" "}
-          <code style={{ fontFamily: "var(--font-mono)" }}>.env.local</code> and restart the dev server.
-        </p>
-      </Shell>
-    );
-  }
+  if (!isSupabaseConfigured) return <AuthUnconfigured />;
 
   const title =
     mode === "signin" ? "Sign in"
@@ -105,38 +93,49 @@ export function LoginPage() {
     : "Set your password";
 
   return (
-    <Shell>
-      <h1 style={{ fontFamily: "var(--font-sans)", fontSize: "1.125rem", fontWeight: 700, color: "var(--foreground)", margin: "0 0 4px", letterSpacing: "-0.02em" }}>
-        {title}
-      </h1>
-      <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: "0 0 20px" }}>
-        {mode === "set-password"
-          ? "This finishes your invitation."
-          : "Editing and administration require an account."}
-      </p>
+    <AuthShell>
+      <AuthTitle
+        title={title}
+        subtitle={mode === "set-password" ? "This finishes your invitation." : "Editing and administration require an account."}
+      />
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {mode === "signup" && (
           <div>
-            <label style={labelStyle} htmlFor="name">Full name</label>
-            <input id="name" style={inputStyle} value={name} onChange={e => setName(e.target.value)} required />
+            <label style={authLabelStyle} htmlFor="name">Full name</label>
+            <input id="name" style={authInputStyle} value={name} onChange={e => setName(e.target.value)} required />
           </div>
         )}
 
         {mode !== "set-password" && (
           <div>
-            <label style={labelStyle} htmlFor="email">Email</label>
-            <input id="email" type="email" autoComplete="email" style={inputStyle} value={email} onChange={e => setEmail(e.target.value)} required />
+            <label style={authLabelStyle} htmlFor="email">Email</label>
+            <input id="email" type="email" autoComplete="email" style={authInputStyle} value={email} onChange={e => setEmail(e.target.value)} required />
           </div>
         )}
 
         <div>
-          <label style={labelStyle} htmlFor="password">Password</label>
+          <div className="flex items-baseline justify-between" style={{ marginBottom: "5px" }}>
+            <label style={{ ...authLabelStyle, marginBottom: 0 }} htmlFor="password">Password</label>
+            {mode === "signin" && (
+              <Link
+                to="/forgot-password"
+                style={{
+                  fontFamily: "var(--font-sans)",
+                  fontSize: "0.75rem",
+                  color: "var(--primary)",
+                  textDecoration: "none",
+                }}
+              >
+                Forgot password?
+              </Link>
+            )}
+          </div>
           <input
             id="password"
             type="password"
             autoComplete={mode === "signin" ? "current-password" : "new-password"}
-            style={inputStyle}
+            style={authInputStyle}
             value={password}
             onChange={e => setPassword(e.target.value)}
             minLength={mode === "signin" ? undefined : 8}
@@ -144,31 +143,12 @@ export function LoginPage() {
           />
         </div>
 
-        {error && (
-          <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "#991B1B", background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: "var(--radius)", padding: "8px 10px", margin: 0 }}>
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "#166534", background: "#DCFCE7", borderRadius: "var(--radius)", padding: "8px 10px", margin: 0 }}>
-            {notice}
-          </p>
-        )}
+        {error && <AuthError>{error}</AuthError>}
+        {notice && <AuthNotice>{notice}</AuthNotice>}
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="flex items-center justify-center gap-2"
-          style={{
-            fontFamily: "var(--font-sans)", fontSize: "0.875rem", fontWeight: 600,
-            color: "#fff", background: busy ? "var(--muted-foreground)" : "var(--primary)",
-            border: "none", borderRadius: "var(--radius)", padding: "9px 16px",
-            cursor: busy ? "default" : "pointer",
-          }}
-        >
-          {busy && <Loader2 size={13} className="animate-spin" />}
+        <AuthSubmitButton busy={busy}>
           {mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Save password"}
-        </button>
+        </AuthSubmitButton>
       </form>
 
       {mode !== "set-password" && (
@@ -184,34 +164,7 @@ export function LoginPage() {
         </p>
       )}
 
-      <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--muted-foreground)", margin: "20px 0 0", textAlign: "center" }}>
-        <Link to="/" style={{ color: "var(--muted-foreground)" }}>← Back to the docs</Link>
-      </p>
-    </Shell>
-  );
-}
-
-function Shell({ children }: { children: React.ReactNode }) {
-  return (
-    <div
-      className="min-h-screen flex items-center justify-center px-6"
-      style={{ background: "var(--background)" }}
-    >
-      <div
-        style={{
-          width: "100%", maxWidth: "380px", background: "var(--card)",
-          border: "1px solid var(--border)", borderRadius: "calc(var(--radius) + 4px)",
-          padding: "28px",
-        }}
-      >
-        <div
-          className="mb-5"
-          style={{ width: "36px", height: "36px", borderRadius: "10px", background: "color-mix(in srgb,var(--primary) 10%,transparent)", display: "flex", alignItems: "center", justifyContent: "center" }}
-        >
-          <Shield size={18} style={{ color: "var(--primary)" }} />
-        </div>
-        {children}
-      </div>
-    </div>
+      <AuthFooterLink to="/">← Back to the docs</AuthFooterLink>
+    </AuthShell>
   );
 }
