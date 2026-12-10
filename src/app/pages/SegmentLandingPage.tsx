@@ -168,13 +168,13 @@ export function SegmentLandingPage() {
           {activeSegment.nav.map((section, i) => (
             <div
               key={section.title}
-              className="flex items-start gap-4 px-4 py-3"
+              className="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-start md:gap-4"
               style={{
                 borderBottom: i < activeSegment.nav.length - 1 ? "1px solid var(--border)" : "none",
                 background: i % 2 === 0 ? "var(--card)" : "transparent",
               }}
             >
-              <div style={{ width: "136px", flexShrink: 0, paddingTop: "2px" }}>
+              <div className="md:w-[136px] md:shrink-0" style={{ paddingTop: "2px" }}>
                 <span
                   style={{
                     fontFamily: "var(--font-sans)",

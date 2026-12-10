@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Outlet, useLocation } from "react-router";
 import { TopBar } from "./TopBar";
 import { Sidebar } from "./Sidebar";
@@ -10,6 +10,7 @@ import { EditModeProvider, useEditMode } from "../contexts/EditModeContext";
 import { FigmaEmbedSection } from "./FigmaEmbedSection";
 import { ChevronRight } from "lucide-react";
 import { Link } from "react-router";
+import { useNavLayout } from "../hooks/useNavLayout";
 
 function getBreadcrumbs(pathname: string, nav: { title: string; items: { label: string; path: string }[] }[]) {
   for (const section of nav) {
@@ -26,12 +27,61 @@ function getBreadcrumbs(pathname: string, nav: { title: string; items: { label: 
   return [];
 }
 
+function sectionEditId(segmentId: string, title: string) {
+  return `nav-section-${segmentId}-${title.toLowerCase().replace(/\s+/g, "-")}`;
+}
+
+function currentSectionLabel(
+  pathname: string,
+  segmentId: string,
+  nav: { title: string; items: { path: string }[] }[],
+  addedNavItems: { id: string; sectionKey: string }[],
+  getContent: (id: string, fallback: string) => string,
+) {
+  for (const section of nav) {
+    const sectionKey = `${segmentId}:${section.title}`;
+    const onItem = section.items.some(item =>
+      item.path === "/" ? pathname === "/" : pathname === item.path,
+    );
+    const onDraft = addedNavItems.some(
+      item => item.sectionKey === sectionKey && pathname === `/drafts/${item.id}`,
+    );
+    if (onItem || onDraft) return getContent(sectionEditId(segmentId, section.title), section.title);
+  }
+  return "";
+}
+
 function LayoutInner() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const [expandSection, setExpandSection] = useState<string | null>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const navLayout = useNavLayout();
   const location = useLocation();
   const { activeSegment } = useSegment();
-  const { isEditing } = useEditMode();
+  const { isEditing, getContent, addedNavItems } = useEditMode();
   const breadcrumbs = getBreadcrumbs(location.pathname, activeSegment.nav);
+  const sectionLabel = currentSectionLabel(
+    location.pathname,
+    activeSegment.id,
+    activeSegment.nav,
+    addedNavItems,
+    getContent,
+  );
+
+  useEffect(() => {
+    setNavOpen(false);
+    setExpandSection(null);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (navLayout === "full") setNavOpen(false);
+  }, [navLayout]);
+
+  function toggleNav() {
+    returnFocusRef.current = menuButtonRef.current;
+    setNavOpen(open => !open);
+  }
 
   return (
     <div className="min-h-screen" style={{ background: "var(--background)" }}>
@@ -39,17 +89,27 @@ function LayoutInner() {
 
       {/* Top bar — 56px */}
       <TopBar
-        onMobileMenuToggle={() => setMobileMenuOpen(v => !v)}
-        isMobileMenuOpen={mobileMenuOpen}
+        onMobileMenuToggle={toggleNav}
+        isMobileMenuOpen={navOpen}
+        sectionLabel={sectionLabel}
+        menuButtonRef={menuButtonRef}
       />
 
-      {/* Segment nav — 40px, sits at top-14 */}
+      {/* Segment nav — 40px, sits at top-14. Hidden on phones; segments live in the drawer. */}
       <SegmentNav />
 
-      {/* Sidebar — starts at top-24 (56 + 40) */}
+      {/* Sidebar — full from 1024px, rail from 768px, drawer below that */}
       <Sidebar
-        isMobileOpen={mobileMenuOpen}
-        onMobileClose={() => setMobileMenuOpen(false)}
+        layout={navLayout}
+        isOpen={navOpen}
+        expandSection={expandSection}
+        onClose={() => setNavOpen(false)}
+        onOpen={sectionTitle => {
+          setExpandSection(sectionTitle);
+          setNavOpen(true);
+        }}
+        returnFocusRef={returnFocusRef}
+        menuButtonRef={menuButtonRef}
       />
 
       {/* TOC — starts at top-24 */}
@@ -60,7 +120,7 @@ function LayoutInner() {
 
       {/* Main content — padded top by 96px (pt-24) */}
       <div
-        className="pt-24 md:ml-60 xl:mr-52"
+        className="pt-14 md:pt-24 md:ml-14 lg:ml-60 xl:mr-52 min-w-0 max-w-full overflow-x-clip"
         style={{
           minHeight: "100vh",
           // Subtle amber tint on the content area in edit mode
@@ -70,7 +130,7 @@ function LayoutInner() {
           transition: "background 0.3s ease",
         }}
       >
-        <main className="max-w-3xl mx-auto px-6 py-10">
+        <main className="max-w-3xl mx-auto px-4 py-8 md:px-6 md:py-10 min-w-0">
           {/* Breadcrumbs */}
           {breadcrumbs.length > 0 && (
             <nav className="flex items-center gap-1 mb-6">
@@ -109,7 +169,7 @@ function LayoutInner() {
           )}
 
           {/* Page content */}
-          <div id="doc-content">
+          <div id="doc-content" className="min-w-0 max-w-full">
             <Outlet />
           </div>
 
@@ -121,7 +181,7 @@ function LayoutInner() {
 
         {/* Prev / Next navigation */}
         <div
-          className="max-w-3xl mx-auto px-6 py-8 mt-8"
+          className="max-w-3xl mx-auto px-4 py-8 mt-8 md:px-6 min-w-0"
           style={{ borderTop: "1px solid var(--border)" }}
         >
           <PageNavigation pathname={location.pathname} />
@@ -154,7 +214,7 @@ function PageNavigation({ pathname }: { pathname: string }) {
   if (!prev && !next) return null;
 
   return (
-    <div className="flex items-center justify-between gap-4">
+    <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
       {prev ? (
         <Link
           to={prev.path}

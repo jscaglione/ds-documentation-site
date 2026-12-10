@@ -34,7 +34,8 @@ export function SpacingPage() {
           style={{
             border: "1px solid var(--border)",
             borderRadius: "var(--radius)",
-            overflow: "hidden",
+            overflowX: "auto",
+            maxWidth: "100%",
           }}
         >
           {SPACING_SCALE.map((step, i) => (

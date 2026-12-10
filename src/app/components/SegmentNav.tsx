@@ -13,7 +13,7 @@ export function SegmentNav() {
 
   return (
     <div
-      className="fixed top-14 left-0 right-0 z-40 flex items-stretch px-3 md:px-5 overflow-x-auto"
+      className="fixed top-14 left-0 right-0 z-40 hidden md:flex items-stretch px-3 md:px-5 overflow-x-auto"
       style={{
         height: "40px",
         background: "var(--card)",
