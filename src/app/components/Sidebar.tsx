@@ -824,10 +824,10 @@ export function Sidebar({
         {/* Footer */}
         <div className="px-4 py-3 border-t" style={{ borderColor: "var(--sidebar-border)" }}>
           <div style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", color: "var(--muted-foreground)" }}>
-            Design System v2.4.0
+            Design System v2.5.0
           </div>
           <div style={{ fontFamily: "var(--font-sans)", fontSize: "0.625rem", color: "var(--muted-foreground)", marginTop: "2px" }}>
-            Last updated July 2026
+            Last updated December 2026
           </div>
         </div>
 

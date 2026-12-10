@@ -72,7 +72,7 @@ export function OverviewPage() {
               color: "var(--primary)",
             }}
           >
-            Version 2.4.0
+            Version 2.5.0
           </EditableText>
         </div>
 

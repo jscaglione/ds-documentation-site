@@ -105,7 +105,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
           letterSpacing: "0.02em",
         }}
       >
-        v2.4.0
+        v2.5.0
       </div>
 
       {/* Search */}

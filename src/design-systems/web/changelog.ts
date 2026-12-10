@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.5.0",
+    date: "Dec 10, 2026",
+    tag: "minor",
+    summary: "Account password reset: request a link from sign in, then choose a new password.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Sign in: Forgot password? link opens a page to request a reset email.",
+          "Reset email: the link returns to /reset-password and does not reveal whether an account exists.",
+          "Reset password: new password and confirmation. Expired or invalid links offer a way to request a new one.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.4.0",
     date: "Jul 22, 2026",
     tag: "minor",
