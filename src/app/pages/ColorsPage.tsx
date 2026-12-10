@@ -265,10 +265,11 @@ export function ColorsPage() {
           style={{
             border: "1px solid var(--border)",
             borderRadius: "var(--radius)",
-            overflow: "hidden",
+            overflowX: "auto",
+            maxWidth: "100%",
           }}
         >
-          <table style={{ width: "100%", borderCollapse: "collapse" }}>
+          <table style={{ width: "100%", minWidth: "32rem", borderCollapse: "collapse" }}>
             <thead>
               <tr style={{ background: "var(--muted)" }}>
                 {["Pair", "Ratio", "AA Normal", "AA Large"].map(h => (

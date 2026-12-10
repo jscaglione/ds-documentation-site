@@ -1,5 +1,5 @@
 import { Search, Menu, X, Github, Eye, PencilLine, Settings, LogIn, LogOut } from "lucide-react";
-import { useState } from "react";
+import { RefObject, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useEditMode } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
@@ -7,9 +7,13 @@ import { useAuth } from "../contexts/AuthContext";
 interface TopBarProps {
   onMobileMenuToggle: () => void;
   isMobileMenuOpen: boolean;
+  /** Docs shell passes the current nav section. Phones then use the slim bar. */
+  sectionLabel?: string;
+  menuButtonRef?: RefObject<HTMLButtonElement | null>;
 }
 
-export function TopBar({ onMobileMenuToggle, isMobileMenuOpen }: TopBarProps) {
+export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, menuButtonRef }: TopBarProps) {
+  const slimMobile = sectionLabel !== undefined;
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const { isEditing, setIsEditing } = useEditMode();
@@ -19,16 +23,40 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen }: TopBarProps) {
 
   return (
     <header
-      className="fixed top-0 left-0 right-0 z-50 h-14 flex items-center px-4 gap-4"
+      className={`fixed top-0 left-0 right-0 z-50 h-14 flex items-center ${slimMobile ? "px-2 gap-2 md:px-4 md:gap-4" : "px-4 gap-4"}`}
       style={{
         background: "var(--card)",
         borderBottom: "1px solid var(--border)",
       }}
     >
+      {slimMobile && (
+        <button
+          ref={menuButtonRef}
+          type="button"
+          className="docs-menu-btn md:hidden flex items-center justify-center shrink-0"
+          style={{
+            width: 44,
+            height: 44,
+            color: "var(--foreground)",
+            background: "transparent",
+            border: "none",
+            borderRadius: "var(--radius)",
+            cursor: "pointer",
+            padding: 0,
+          }}
+          aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+          aria-expanded={isMobileMenuOpen}
+          aria-controls="docs-nav"
+          onClick={onMobileMenuToggle}
+        >
+          {isMobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
+      )}
+
       {/* Logo */}
       <Link
         to="/"
-        className="flex items-center gap-2.5 shrink-0 no-underline"
+        className={`flex items-center gap-2.5 shrink-0 no-underline ${slimMobile ? "max-md:min-h-11" : ""}`}
         style={{ color: "var(--foreground)" }}
       >
         <div
@@ -47,9 +75,26 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen }: TopBarProps) {
         </span>
       </Link>
 
+      {slimMobile && sectionLabel && (
+        <span className="md:hidden flex items-center gap-2 min-w-0 flex-1">
+          <span aria-hidden style={{ width: 1, height: 14, background: "var(--border)", flexShrink: 0 }} />
+          <span
+            className="truncate"
+            style={{
+              fontFamily: "var(--font-sans)",
+              fontSize: "0.8125rem",
+              fontWeight: 500,
+              color: "var(--muted-foreground)",
+            }}
+          >
+            {sectionLabel}
+          </span>
+        </span>
+      )}
+
       {/* Version badge */}
       <div
-        className="shrink-0 px-2 py-0.5 hidden sm:flex items-center"
+        className={`shrink-0 px-2 py-0.5 items-center ${slimMobile ? "hidden md:flex" : "hidden sm:flex"}`}
         style={{
           background: "var(--secondary)",
           borderRadius: "var(--radius)",
@@ -106,10 +151,10 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen }: TopBarProps) {
         </div>
       </div>
 
-      <div className="flex-1 md:hidden" />
+      {!slimMobile && <div className="flex-1 md:hidden" />}
 
-      {/* Right actions */}
-      <div className="flex items-center gap-2 shrink-0">
+      {/* Right actions — kept off the slim phone bar; sign-in and GitHub live in the drawer. */}
+      <div className={`items-center gap-2 shrink-0 ${slimMobile ? "hidden md:flex" : "flex"}`}>
 
         {/* Edit / Preview toggle — editors and admins only */}
         <div
@@ -243,20 +288,35 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen }: TopBarProps) {
           <Github size={15} />
         </a>
 
-        {/* Mobile menu toggle */}
-        <button
-          onClick={onMobileMenuToggle}
-          className="w-8 h-8 flex items-center justify-center md:hidden transition-colors duration-100"
-          style={{
-            color: "var(--muted-foreground)",
-            borderRadius: "var(--radius)",
-          }}
-          onMouseEnter={e => (e.currentTarget.style.background = "var(--muted)")}
-          onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
-        >
-          {isMobileMenuOpen ? <X size={16} /> : <Menu size={16} />}
-        </button>
+        {/* Mobile menu toggle — admin shell only. Docs uses the slim-bar button. */}
+        {!slimMobile && (
+          <button
+            onClick={onMobileMenuToggle}
+            className="w-8 h-8 flex items-center justify-center md:hidden transition-colors duration-100"
+            style={{
+              color: "var(--muted-foreground)",
+              borderRadius: "var(--radius)",
+            }}
+            aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={isMobileMenuOpen}
+            onMouseEnter={e => (e.currentTarget.style.background = "var(--muted)")}
+            onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
+          >
+            {isMobileMenuOpen ? <X size={16} /> : <Menu size={16} />}
+          </button>
+        )}
       </div>
+      {slimMobile && (
+        <style>{`
+          .docs-menu-btn:focus-visible {
+            outline: 2px solid var(--ring);
+            outline-offset: 2px;
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .docs-menu-btn { transition: none; }
+          }
+        `}</style>
+      )}
     </header>
   );
 }

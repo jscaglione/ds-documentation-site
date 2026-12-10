@@ -471,7 +471,7 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
 
       {/* Header */}
       <div
-        className="flex items-center gap-2.5 px-4 py-2.5"
+        className="flex flex-wrap items-center gap-2.5 px-4 py-2.5"
         style={{ borderBottom: "1px solid var(--border)", background: "var(--muted)" }}
       >
         <FigmaIcon size={12} />
@@ -516,12 +516,12 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
       <div className="flex flex-col md:flex-row" style={{ minHeight: "320px" }}>
         {/* Preview area */}
         <div
-          className="flex-1 flex items-center justify-center relative"
+          className="flex-1 flex items-center justify-center relative border-b md:border-b-0 md:border-r"
           style={{
             minHeight: "280px",
             background: "color-mix(in srgb,#000 3%,#fff)",
             backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='8' height='8' fill='%23e5e5e5'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%23e5e5e5'/%3E%3C/svg%3E\")",
-            borderRight: "1px solid var(--border)",
+            borderColor: "var(--border)",
           }}
         >
           {previewState.kind === "loading" && (
@@ -599,10 +599,7 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
         </div>
 
         {/* Properties panel */}
-        <div
-          className="flex flex-col"
-          style={{ width: "260px", flexShrink: 0 }}
-        >
+        <div className="flex w-full min-w-0 flex-col md:w-[260px] md:shrink-0">
           <div
             className="px-4 py-2.5"
             style={{ borderBottom: "1px solid var(--border)", background: "var(--muted)" }}

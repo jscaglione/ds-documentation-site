@@ -1,9 +1,13 @@
-import { useState, useEffect, useRef } from "react";
-import { NavLink, useLocation, useNavigate } from "react-router";
-import { ChevronDown } from "lucide-react";
+import { useState, useEffect, useRef, useLayoutEffect, CSSProperties, RefObject } from "react";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
+import { ChevronDown, Github, LogIn, LogOut, Menu, Settings, X } from "lucide-react";
 import { useSegment } from "../contexts/SegmentContext";
 import { useEditMode } from "../contexts/EditModeContext";
+import { useAuth } from "../contexts/AuthContext";
 import { EditableText } from "./EditableText";
+import { SEGMENTS } from "./segment-data";
+import { NavLayout, usePrefersReducedMotion } from "../hooks/useNavLayout";
+import { useOverlayDialog } from "../hooks/useOverlayDialog";
 
 /**
  * Inline rename input — mounts focused with cursor at end.
@@ -102,9 +106,58 @@ function DeleteButton({ onClick, title }: { onClick: () => void; title: string }
 }
 
 interface SidebarProps {
-  isMobileOpen?: boolean;
-  onMobileClose?: () => void;
+  layout: NavLayout;
+  isOpen: boolean;
+  expandSection: string | null;
+  onClose: () => void;
+  onOpen: (sectionTitle: string | null) => void;
+  returnFocusRef: RefObject<HTMLElement | null>;
+  menuButtonRef: RefObject<HTMLButtonElement | null>;
 }
+
+function sectionInitials(title: string) {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
+  return title.slice(0, 2).toUpperCase();
+}
+
+function railButtonStyle(active: boolean, accentColor: string): CSSProperties {
+  return {
+    width: 44,
+    height: 44,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+    border: "none",
+    cursor: "pointer",
+    borderRadius: "var(--radius)",
+    background: active ? `color-mix(in srgb, ${accentColor} 12%, transparent)` : "transparent",
+    color: active ? accentColor : "var(--sidebar-foreground)",
+    fontFamily: "var(--font-sans)",
+    fontSize: "0.6875rem",
+    fontWeight: 600,
+    letterSpacing: "0.04em",
+  };
+}
+
+const drawerLinkStyle: CSSProperties = {
+  minHeight: 44,
+  display: "flex",
+  alignItems: "center",
+  gap: 8,
+  padding: "0 10px",
+  width: "100%",
+  background: "transparent",
+  border: "none",
+  borderRadius: "var(--radius)",
+  cursor: "pointer",
+  color: "var(--sidebar-foreground)",
+  fontFamily: "var(--font-sans)",
+  fontSize: "0.8125rem",
+  textDecoration: "none",
+  textAlign: "left",
+};
 
 /** Stable key for a nav item's label edit. */
 function navLabelId(path: string) {
@@ -116,20 +169,62 @@ function navSectionId(segmentId: string, title: string) {
   return `nav-section-${segmentId}-${title.toLowerCase().replace(/\s+/g, "-")}`;
 }
 
-export function Sidebar({ isMobileOpen, onMobileClose }: SidebarProps) {
+export function Sidebar({
+  layout,
+  isOpen,
+  expandSection,
+  onClose,
+  onOpen,
+  returnFocusRef,
+  menuButtonRef,
+}: SidebarProps) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { activeSegment } = useSegment();
+  const { activeSegment, setActiveSegment } = useSegment();
+  const asideRef = useRef<HTMLElement>(null);
+  const railRef = useRef<HTMLElement>(null);
+  const reduceMotion = usePrefersReducedMotion();
+  const dialogActive = isOpen && layout !== "full";
+
+  useOverlayDialog({
+    active: dialogActive,
+    containerRef: asideRef,
+    returnFocusRef,
+    onClose,
+    alsoFocusRef: layout === "drawer" ? menuButtonRef : undefined,
+  });
+
+  useLayoutEffect(() => {
+    const aside = asideRef.current;
+    if (aside) {
+      const hide = layout === "drawer" && !isOpen;
+      if (hide) aside.setAttribute("inert", "");
+      else aside.removeAttribute("inert");
+    }
+    const rail = railRef.current;
+    if (rail) {
+      if (layout === "rail" && isOpen) rail.setAttribute("inert", "");
+      else rail.removeAttribute("inert");
+    }
+  }, [layout, isOpen]);
   const {
-    isEditing, getContent, setContent,
+    isEditing, setIsEditing, getContent, setContent,
     hiddenNavItems, hideNavItem,
     addedNavItems, addNavItem, removeAddedNavItem,
   } = useEditMode();
+  const { session, canEdit, isAdmin, signOut } = useAuth();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   // edit id of the item currently being renamed (double-click to rename)
   const [renamingEditId, setRenamingEditId] = useState<string | null>(null);
 
   useEffect(() => { setCollapsed({}); setRenamingEditId(null); }, [activeSegment.id]);
+
+  useEffect(() => {
+    if (layout !== "rail" || !isOpen || !expandSection) return;
+    const next: Record<string, boolean> = {};
+    for (const section of activeSegment.nav) next[section.title] = section.title !== expandSection;
+    setCollapsed(next);
+  }, [layout, isOpen, expandSection, activeSegment]);
 
   function toggleSection(title: string) {
     setCollapsed(prev => ({ ...prev, [title]: !prev[title] }));
@@ -147,30 +242,153 @@ export function Sidebar({ isMobileOpen, onMobileClose }: SidebarProps) {
 
   const accentColor = activeSegment.color;
 
+  const showPanel = layout !== "rail" || isOpen;
+  const asideClass = layout === "full"
+    ? "fixed bottom-0 left-0 z-40 w-60 overflow-y-auto flex flex-col transition-transform duration-200 md:translate-x-0"
+    : layout === "rail"
+      ? "fixed bottom-0 left-0 z-40 w-60 overflow-y-auto flex flex-col"
+      : "fixed bottom-0 left-0 z-40 w-[min(18.5rem,calc(100vw-3rem))] overflow-y-auto flex flex-col";
+
   return (
     <>
-      {/* Mobile overlay */}
-      {isMobileOpen && (
+      {dialogActive && (
         <div
-          className="fixed inset-0 z-30 md:hidden"
-          style={{ top: "96px", background: "rgba(14,15,22,0.3)", backdropFilter: "blur(2px)" }}
-          onClick={onMobileClose}
+          className="docs-nav-overlay fixed inset-0 z-30"
+          style={{ background: "rgba(14,15,22,0.45)" }}
+          onClick={onClose}
         />
       )}
 
+      {layout === "rail" && (
+        <nav
+          ref={railRef}
+          aria-label="Sections"
+          className="fixed bottom-0 left-0 z-40 flex w-14 flex-col items-center gap-1 overflow-y-auto py-2"
+          style={{
+            top: "96px",
+            background: isEditing
+              ? "color-mix(in srgb, #F59E0B 2.5%, var(--sidebar))"
+              : "var(--sidebar)",
+            borderRight: "1px solid var(--sidebar-border)",
+          }}
+        >
+          <button
+            type="button"
+            aria-label="Expand navigation"
+            aria-expanded={isOpen}
+            aria-controls="docs-nav"
+            onClick={event => {
+              returnFocusRef.current = event.currentTarget;
+              onOpen(null);
+            }}
+            style={railButtonStyle(false, accentColor)}
+          >
+            <Menu size={18} />
+          </button>
+          {activeSegment.nav.map(section => {
+            const sectionEditId = navSectionId(activeSegment.id, section.title);
+            const label = getContent(sectionEditId, section.title);
+            const visibleItems = section.items.filter(
+              item => !hiddenNavItems.has(`${activeSegment.id}:${item.path}`),
+            );
+            const active = isSectionActive(visibleItems);
+            return (
+              <button
+                key={section.title}
+                type="button"
+                title={label}
+                aria-label={`Show ${label}`}
+                aria-current={active ? "true" : undefined}
+                onClick={event => {
+                  returnFocusRef.current = event.currentTarget;
+                  onOpen(section.title);
+                }}
+                style={railButtonStyle(active, accentColor)}
+              >
+                {sectionInitials(label)}
+              </button>
+            );
+          })}
+        </nav>
+      )}
+
+      {showPanel && (
       <aside
-        className="fixed bottom-0 left-0 z-40 w-60 overflow-y-auto flex flex-col transition-transform duration-200 md:translate-x-0"
+        ref={asideRef}
+        id={layout === "full" ? undefined : "docs-nav"}
+        role={dialogActive ? "dialog" : undefined}
+        aria-modal={dialogActive ? true : undefined}
+        aria-label={layout === "full" ? undefined : "Documentation"}
+        aria-hidden={layout === "drawer" && !isOpen ? true : undefined}
+        tabIndex={layout === "full" ? undefined : -1}
+        className={asideClass}
         style={{
-          top: "96px",
+          top: layout === "drawer" ? "56px" : "96px",
           background: isEditing
             ? `color-mix(in srgb, #F59E0B 2.5%, var(--sidebar))`
             : "var(--sidebar)",
           borderRight: "1px solid var(--sidebar-border)",
-          transform: isMobileOpen ? "translateX(0)" : undefined,
-          transition: "background 0.3s ease, transform 0.2s ease",
+          boxShadow: layout === "rail" ? "0 8px 28px rgba(14,15,22,0.12)" : undefined,
+          transform: layout === "drawer"
+            ? (isOpen ? "translateX(0)" : "translateX(-100%)")
+            : undefined,
+          transition: layout === "full" || reduceMotion
+            ? (layout === "full" ? "background 0.3s ease, transform 0.2s ease" : "none")
+            : "background 0.3s ease, transform 0.2s ease",
         }}
       >
-        {/* Segment indicator strip */}
+        {layout !== "full" && (
+          <style>{`
+            @media (max-width: 1023px) {
+              #docs-nav nav a,
+              #docs-nav nav button {
+                min-height: 44px;
+              }
+            }
+            @media (prefers-reduced-motion: reduce) {
+              #docs-nav, .docs-nav-overlay { transition: none !important; }
+            }
+          `}</style>
+        )}
+        {layout === "drawer" ? (
+          <div
+            className="flex items-center gap-1 overflow-x-auto overflow-y-hidden px-2"
+            style={{ borderBottom: "1px solid var(--sidebar-border)", minHeight: 52 }}
+          >
+            {SEGMENTS.map(segment => {
+              const isActive = segment.id === activeSegment.id;
+              return (
+                <button
+                  key={segment.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveSegment(segment);
+                    navigate(segment.defaultPath);
+                  }}
+                  style={{
+                    minHeight: 44,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "0 12px",
+                    flexShrink: 0,
+                    background: isActive ? `color-mix(in srgb, ${segment.color} 10%, transparent)` : "transparent",
+                    color: isActive ? segment.color : "var(--muted-foreground)",
+                    border: "none",
+                    borderRadius: "var(--radius)",
+                    cursor: "pointer",
+                    fontFamily: "var(--font-sans)",
+                    fontSize: "0.8125rem",
+                    fontWeight: isActive ? 600 : 400,
+                  }}
+                >
+                  <span style={{ width: 6, height: 6, borderRadius: "50%", background: segment.color, flexShrink: 0 }} />
+                  {segment.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
         <div
           className="flex items-center gap-2 px-3 py-2"
           style={{
@@ -219,12 +437,37 @@ export function Sidebar({ isMobileOpen, onMobileClose }: SidebarProps) {
               Editing
             </span>
           )}
+          {layout === "rail" && (
+            <button
+              type="button"
+              aria-label="Collapse navigation"
+              onClick={onClose}
+              className="ml-auto"
+              style={{
+                width: 44,
+                height: 44,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                marginRight: -6,
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                color: "var(--muted-foreground)",
+                borderRadius: "var(--radius)",
+                flexShrink: 0,
+              }}
+            >
+              <X size={16} />
+            </button>
+          )}
         </div>
+        )}
 
         {/* Mobile search */}
-        <div className="md:hidden px-3 py-3 border-b" style={{ borderColor: "var(--sidebar-border)" }}>
+        <div className="md:hidden px-3 py-2 border-b" style={{ borderColor: "var(--sidebar-border)" }}>
           <div
-            className="flex items-center gap-2 px-2.5 h-8"
+            className="flex items-center gap-2 px-2.5 min-h-11"
             style={{ background: "var(--muted)", borderRadius: "var(--radius)" }}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ color: "var(--muted-foreground)" }}>
@@ -381,7 +624,7 @@ export function Sidebar({ isMobileOpen, onMobileClose }: SidebarProps) {
                           <NavLink
                             to={item.path}
                             end={item.path === "/"}
-                            onClick={onMobileClose}
+                            onClick={onClose}
                             className="flex items-center gap-2 px-2.5 h-8 w-full no-underline transition-colors duration-100"
                             style={({ isActive }) => ({
                               fontFamily: "var(--font-sans)",
@@ -504,7 +747,7 @@ export function Sidebar({ isMobileOpen, onMobileClose }: SidebarProps) {
                         <li key={addedItem.id}>
                           <NavLink
                             to={draftPath}
-                            onClick={onMobileClose}
+                            onClick={onClose}
                             className="flex items-center gap-2 px-2.5 h-8 w-full no-underline transition-colors duration-100"
                             style={({ isActive }) => ({
                               fontFamily: "var(--font-sans)",
@@ -587,7 +830,35 @@ export function Sidebar({ isMobileOpen, onMobileClose }: SidebarProps) {
             Last updated July 2026
           </div>
         </div>
+
+        {layout === "drawer" && (
+          <div className="px-2 py-2 flex flex-col" style={{ borderTop: "1px solid var(--sidebar-border)" }}>
+            {canEdit && (
+              <button type="button" onClick={() => setIsEditing(!isEditing)} style={drawerLinkStyle}>
+                {isEditing ? "Switch to preview" : "Edit docs"}
+              </button>
+            )}
+            {isAdmin && (
+              <Link to="/admin" style={drawerLinkStyle}>
+                <Settings size={16} /> Settings
+              </Link>
+            )}
+            {session ? (
+              <button type="button" onClick={() => void signOut()} style={drawerLinkStyle}>
+                <LogOut size={16} /> Sign out
+              </button>
+            ) : (
+              <Link to={`/login?next=${encodeURIComponent(location.pathname)}`} style={drawerLinkStyle}>
+                <LogIn size={16} /> Sign in
+              </Link>
+            )}
+            <a href="https://github.com" target="_blank" rel="noopener noreferrer" style={drawerLinkStyle}>
+              <Github size={16} /> GitHub
+            </a>
+          </div>
+        )}
       </aside>
+      )}
     </>
   );
 }

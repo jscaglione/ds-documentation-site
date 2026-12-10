@@ -182,12 +182,14 @@ export function PreviewBox({ children, label, dark }: PreviewBoxProps) {
         </div>
       )}
       <div
-        className="flex items-center justify-center flex-wrap gap-4 p-8"
+        className="flex flex-col items-center justify-center gap-4 p-8 md:flex-row md:flex-wrap"
         style={{
           background: dark ? "#0E0F16" : "var(--card)",
           border: "1px solid var(--border)",
           borderRadius: label ? `0 0 var(--radius) var(--radius)` : "var(--radius)",
           minHeight: "120px",
+          maxWidth: "100%",
+          overflowX: "auto",
         }}
       >
         {children}
@@ -219,6 +221,8 @@ export function CodeBlock({ code, language = "tsx" }: CodeBlockProps) {
         borderRadius: "var(--radius)",
         border: "1px solid rgba(255,255,255,0.06)",
         overflow: "hidden",
+        maxWidth: "100%",
+        minWidth: 0,
       }}
     >
       {/* Header */}
@@ -264,6 +268,7 @@ export function CodeBlock({ code, language = "tsx" }: CodeBlockProps) {
           fontSize: "0.8125rem",
           lineHeight: "1.7",
           color: "#C8D0E0",
+          maxWidth: "100%",
         }}
       >
         <code>{code}</code>
@@ -290,10 +295,12 @@ export function PropsTable({ rows }: PropsTableProps) {
       style={{
         border: "1px solid var(--border)",
         borderRadius: "var(--radius)",
-        overflow: "hidden",
+        overflowX: "auto",
+        maxWidth: "100%",
+        WebkitOverflowScrolling: "touch",
       }}
     >
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+      <table style={{ width: "100%", minWidth: "36rem", borderCollapse: "collapse" }}>
         <thead>
           <tr style={{ background: "var(--muted)" }}>
             {["Prop", "Type", "Default", "Description"].map(h => (
