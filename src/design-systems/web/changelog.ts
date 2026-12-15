@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.6.0",
+    date: "Dec 15, 2026",
+    tag: "minor",
+    summary: "Storybook embeds follow a site-wide URL that only admins can change.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Settings: Storybook URL, stored for the whole site and editable only by admins.",
+          "Embeds use that URL first, then VITE_STORYBOOK_URL, then localhost only while developing.",
+          "When production has no Storybook URL, the story frame stays hidden and a short message is shown.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.5.0",
     date: "Dec 10, 2026",
     tag: "minor",

@@ -11,6 +11,8 @@ import {
 } from "../lib/api";
 import { Profile, UserRole } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
+import { useSiteSettings } from "../contexts/SiteSettingsContext";
+import { isHttpStorybookUrl, normalizeStorybookUrl } from "../lib/storybook";
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
@@ -609,6 +611,121 @@ function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke
   );
 }
 
+// ─── Storybook URL ────────────────────────────────────────────────────────────
+
+function StorybookUrlCard() {
+  const { isAdmin } = useAuth();
+  const { storybookUrl, loaded, saveStorybookUrl } = useSiteSettings();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<"set" | "cleared" | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  if (!isAdmin) return null;
+
+  const value = draft ?? storybookUrl ?? "";
+  const configured = Boolean(storybookUrl);
+
+  async function onSave() {
+    const trimmed = value.trim();
+    if (trimmed && !isHttpStorybookUrl(trimmed)) {
+      setSaved(null);
+      setError("Enter an http or https URL, or leave the field blank to clear it.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setSaved(null);
+    try {
+      await saveStorybookUrl(trimmed ? normalizeStorybookUrl(trimmed) : null);
+      setDraft(null);
+      setSaved(trimmed ? "set" : "cleared");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save the Storybook URL");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section>
+      <div className="mb-4">
+        <h2 style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted-foreground)", margin: "0 0 2px" }}>
+          Storybook
+        </h2>
+        <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: 0 }}>
+          One URL for every visitor. It overrides <span style={{ fontFamily: "var(--font-mono)" }}>VITE_STORYBOOK_URL</span>. Local development falls back to localhost only when both are empty.
+        </p>
+      </div>
+      <div style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden", background: "var(--card)" }}>
+        <div className="flex items-start gap-4 p-5" style={{ borderBottom: "1px solid var(--border)" }}>
+          <div
+            style={{ width: "40px", height: "40px", borderRadius: "10px", border: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, background: "var(--muted)" }}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#FF4785" d="M16.72 0l-2.2 20.07-11.07 1.86L2.23 1.9 16.72 0z" />
+              <path fill="#fff" d="M13.16 5.18l-.3 3.02s-.96-.46-2.05-.46c-1.6 0-1.77.99-1.77 1.24 0 1.34 3.62 1.86 3.62 4.47 0 2.2-1.76 3.5-4.14 3.5-2.02 0-3.17-.97-3.17-.97l.42-3.15s1.12.86 2.2.86c.86 0 1.22-.54 1.22-1.12 0-1.56-3.66-1.63-3.66-4.5 0-2.27 1.62-3.74 4.02-3.74 1.22 0 1.81.38 1.81.38l.2 2.47z" />
+            </svg>
+          </div>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div className="flex items-center gap-2 mb-1">
+              <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.9375rem", fontWeight: 600, color: "var(--foreground)" }}>
+                Storybook URL
+              </span>
+              <span style={{
+                fontFamily: "var(--font-mono)", fontSize: "0.5625rem", fontWeight: 700,
+                textTransform: "uppercase", letterSpacing: "0.05em",
+                padding: "2px 6px", borderRadius: "99px",
+                background: configured ? "#DCFCE7" : "var(--muted)",
+                color: configured ? "#166534" : "var(--muted-foreground)",
+              }}>
+                {configured ? "Set" : "Not set"}
+              </span>
+            </div>
+            <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: 0, lineHeight: 1.5 }}>
+              Absolute http(s) address of the published Storybook, with no trailing slash. Component pages embed stories from here. Leave blank to clear it.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2 px-5 py-4" style={{ background: "var(--muted)" }}>
+          <input
+            type="url"
+            value={loaded ? value : ""}
+            disabled={!loaded || busy}
+            placeholder={loaded ? "https://example.com/storybook" : "Loading…"}
+            onChange={e => { setDraft(e.target.value); setSaved(null); setError(null); }}
+            onKeyDown={e => { if (e.key === "Enter") void onSave(); }}
+            style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: "0.8125rem", padding: "7px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius)", outline: "none", background: "var(--card)", color: "var(--foreground)", opacity: loaded ? 1 : 0.6 }}
+          />
+          <button
+            onClick={() => void onSave()}
+            disabled={!loaded || busy}
+            style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "#fff", background: loaded && !busy ? "var(--primary)" : "var(--muted-foreground)", border: "none", borderRadius: "var(--radius)", cursor: loaded && !busy ? "pointer" : "default", padding: "7px 16px", flexShrink: 0 }}
+            onMouseEnter={e => { if (loaded && !busy) (e.currentTarget as HTMLElement).style.background = "#2034CC"; }}
+            onMouseLeave={e => { if (loaded && !busy) (e.currentTarget as HTMLElement).style.background = "var(--primary)"; }}
+          >
+            {busy ? "Saving…" : "Save"}
+          </button>
+        </div>
+        {(error || saved) && (
+          <div className="px-5 py-3" style={{ borderTop: "1px solid var(--border)" }}>
+            {error && (
+              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "#991B1B", margin: 0 }}>{error}</p>
+            )}
+            {saved && !error && (
+              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "#166534", margin: 0 }}>
+                {saved === "cleared"
+                  ? "Saved. The site-wide Storybook URL is cleared."
+                  : "Saved. Story embeds now use this URL."}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
 // ─── API Keys Tab ─────────────────────────────────────────────────────────────
 
 function FigmaIcon() {
@@ -733,6 +850,7 @@ function ApiKeysTab() {
 
   return (
     <div className="flex flex-col gap-8">
+      <StorybookUrlCard />
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
       {/* Custom integrations */}
@@ -968,7 +1086,7 @@ export function AdminPage() {
                 Settings
               </h1>
               <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: 0 }}>
-                Add API integrations, manage keys, users, and roles
+                Set the Storybook URL, add API integrations, and manage users and roles
               </p>
             </div>
           </div>

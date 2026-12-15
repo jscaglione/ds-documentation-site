@@ -2,9 +2,10 @@ import { useState, useRef } from "react";
 import { useLocation } from "react-router";
 import { useEditMode, StorybookBlock } from "../contexts/EditModeContext";
 import { EditableText } from "./EditableText";
+import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import {
-  getDefaultStorybookOrigin,
   isComponentDocsPath,
+  originForEmbed,
   parseStorybookInput,
   storybookIframeSrc,
   storybookOpenUrl,
@@ -26,12 +27,12 @@ function StorybookMark({ size = 14 }: { size?: number }) {
   );
 }
 
-function StorybookFrame({ block }: { block: StorybookBlock }) {
+function StorybookFrame({ block, origin, pending = false }: { block: StorybookBlock; origin: string; pending?: boolean }) {
   const { isEditing, removeStorybookBlock, updateStorybookBlockHeight } = useEditMode();
   const [loaded, setLoaded] = useState(false);
   const captionId = `storybook-caption-${block.id}`;
-  const iframeSrc = storybookIframeSrc(block.origin, block.storyId, block.viewMode);
-  const openUrl = storybookOpenUrl(block.origin, block.storyId, block.viewMode);
+  const iframeSrc = origin ? storybookIframeSrc(origin, block.storyId, block.viewMode) : "";
+  const openUrl = origin ? storybookOpenUrl(origin, block.storyId, block.viewMode) : "";
 
   return (
     <div style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden", background: "var(--card)" }}>
@@ -86,22 +87,41 @@ function StorybookFrame({ block }: { block: StorybookBlock }) {
         )}
       </div>
       <div style={{ position: "relative", height: block.height, background: "var(--background)" }}>
-        {!loaded && (
+        {!origin && (
+          <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "8px", padding: "24px", textAlign: "center" }}>
+            {pending ? (
+              <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--muted-foreground)" }}>Loading story…</span>
+            ) : (
+              <>
+                <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--foreground)", fontWeight: 500 }}>
+                  Storybook isn’t configured
+                </span>
+                <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--muted-foreground)", maxWidth: "36ch", lineHeight: 1.5 }}>
+                  An admin can set the Storybook URL in Settings. Until then this story stays hidden.
+                </span>
+              </>
+            )}
+          </div>
+        )}
+        {origin && !loaded && (
           <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: "10px" }}>
             <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--muted-foreground)" }}>Loading story…</span>
           </div>
         )}
-        <iframe
-          src={iframeSrc}
-          title={`Storybook ${block.storyId}`}
-          style={{ width: "100%", height: "100%", border: "none", opacity: loaded ? 1 : 0, transition: "opacity 0.3s" }}
-          onLoad={() => setLoaded(true)}
-        />
+        {origin && (
+          <iframe
+            src={iframeSrc}
+            title={`Storybook ${block.storyId}`}
+            style={{ width: "100%", height: "100%", border: "none", opacity: loaded ? 1 : 0, transition: "opacity 0.3s" }}
+            onLoad={() => setLoaded(true)}
+          />
+        )}
       </div>
       <div className="flex items-center justify-between px-3 py-1.5" style={{ borderTop: "1px solid var(--border)" }}>
         <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.6875rem", color: "var(--muted-foreground)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {block.storyId}
         </span>
+        {openUrl ? (
         <a
           href={openUrl}
           target="_blank"
@@ -115,6 +135,11 @@ function StorybookFrame({ block }: { block: StorybookBlock }) {
             <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" /><polyline points="15 3 21 3 21 9" /><line x1="10" y1="14" x2="21" y2="3" />
           </svg>
         </a>
+        ) : !pending ? (
+          <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--muted-foreground)", flexShrink: 0 }}>
+            No URL set
+          </span>
+        ) : null}
       </div>
     </div>
   );
@@ -126,14 +151,14 @@ function StorybookImportBar({ pageId }: { pageId: string }) {
   const [error, setError] = useState("");
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  const defaultOrigin = getDefaultStorybookOrigin();
+  const { resolvedOrigin: defaultOrigin } = useSiteSettings();
 
   function doImport(rawUrl = url) {
-    const parsed = parseStorybookInput(rawUrl);
+    const parsed = parseStorybookInput(rawUrl, defaultOrigin);
     if (!parsed) {
       setError(defaultOrigin
         ? "Paste a Storybook story URL, or a story id like components-button--primary"
-        : "Paste a full Storybook URL (…/?path=/story/…), or set VITE_STORYBOOK_URL to use story ids");
+        : "Paste a full Storybook URL (…/?path=/story/…), or ask an admin to set the Storybook URL");
       return;
     }
     addStorybookBlock(pageId, parsed);
@@ -144,7 +169,7 @@ function StorybookImportBar({ pageId }: { pageId: string }) {
 
   function onPaste(e: React.ClipboardEvent<HTMLInputElement>) {
     const pasted = e.clipboardData.getData("text").trim();
-    if (parseStorybookInput(pasted)) {
+    if (parseStorybookInput(pasted, defaultOrigin)) {
       e.preventDefault();
       setUrl(pasted);
       setTimeout(() => doImport(pasted), 60);
@@ -195,7 +220,7 @@ function StorybookImportBar({ pageId }: { pageId: string }) {
       <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", color: "var(--muted-foreground)", margin: "8px 0 0" }}>
         {defaultOrigin
           ? <>Default Storybook: <strong>{defaultOrigin}</strong></>
-          : <>Copy the story URL from Storybook’s address bar (it contains <code style={{ fontFamily: "var(--font-mono)" }}>?path=/story/</code>).</>}
+          : <>No Storybook URL is set. An admin can add one in Settings, or paste a full story URL.</>}
       </p>
     </div>
   );
@@ -204,6 +229,7 @@ function StorybookImportBar({ pageId }: { pageId: string }) {
 export function StorybookEmbedSection() {
   const location = useLocation();
   const { isEditing, storybookBlocks } = useEditMode();
+  const { resolvedOrigin, loaded } = useSiteSettings();
   const pageId = location.pathname;
   const pageBlocks = storybookBlocks.filter(b => b.pageId === pageId);
 
@@ -238,7 +264,14 @@ export function StorybookEmbedSection() {
         Live canvas from the component library’s Storybook — interact with the story here, or open it in Storybook for the full controls panel.
       </p>
       <div className="flex flex-col gap-6">
-        {pageBlocks.map(block => <StorybookFrame key={block.id} block={block} />)}
+        {pageBlocks.map(block => (
+          <StorybookFrame
+            key={block.id}
+            block={block}
+            pending={!loaded}
+            origin={loaded ? originForEmbed(block.origin, resolvedOrigin) : ""}
+          />
+        ))}
         {isEditing && <StorybookImportBar pageId={pageId} />}
       </div>
     </section>
