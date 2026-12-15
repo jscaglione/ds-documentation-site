@@ -5,13 +5,21 @@
 // account, an anonymous caller may only request a file key that already appears
 // in the saved doc_state.figma_blocks. Editors (who are importing a brand-new
 // block that has not been saved yet) may request any file key.
+//
+// `action: "me"` is editors and admins only. It calls GET /v1/me so Settings
+// can test the stored token. It does not take a file key.
+//
+// Figma 429 is returned as 429 with Retry-After copied through. This function
+// does not retry rate limits — the caller waits and tries again.
 
+import { figmaApiError, figmaErrorHeaders } from "../../../src/app/lib/figma/figmaApiError.ts";
+import { figmaFileKey, figmaNodeId } from "../../../src/app/lib/figma/parseFigmaUrl.ts";
 import {
-  adminClient, canEdit, corsHeaders, fail, figmaFileKey, getCaller, getSecret, json,
+  adminClient, canEdit, corsHeaders, fail, getCaller, getSecret, json, type Caller,
 } from "../_shared/util.ts";
 
 interface Body {
-  action: "node" | "image";
+  action: "node" | "image" | "me";
   /** Full figma.com URL — used for `node`, and to derive the file key. */
   url?: string;
   /** For `image`: the specific node to render (may differ from the URL's node). */
@@ -37,6 +45,21 @@ async function savedFileKeys(): Promise<Set<string>> {
   return keys;
 }
 
+/**
+ * Translate Figma 429/403/404 into our response. Returns null for other
+ * statuses so the caller can keep its existing fallback. Does not retry.
+ */
+function figmaStatusResponse(
+  req: Request,
+  res: Response,
+  target: "file" | "token",
+): Response | null {
+  const mapped = figmaApiError(res.status, res.headers.get("Retry-After"), target);
+  if (!mapped) return null;
+  void res.body?.cancel();
+  return fail(req, mapped.message, mapped.status, figmaErrorHeaders(mapped.retryAfter));
+}
+
 Deno.serve(async req => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
   if (req.method !== "POST") return fail(req, "Use POST", 405);
@@ -48,10 +71,13 @@ Deno.serve(async req => {
     return fail(req, "Invalid JSON body");
   }
 
+  const caller = await getCaller(req);
+
+  if (body.action === "me") return testToken(req, caller);
+
   const fileKey = body.fileKey ?? (body.url ? figmaFileKey(body.url) : null);
   if (!fileKey) return fail(req, "Could not parse Figma URL");
 
-  const caller = await getCaller(req);
   if (!canEdit(caller) && !(await savedFileKeys()).has(fileKey)) {
     return fail(req, "This Figma file is not referenced by any published page", 403);
   }
@@ -62,14 +88,14 @@ Deno.serve(async req => {
   const headers = { "X-Figma-Token": token };
 
   if (body.action === "node") {
-    const nodeId = body.url ? nodeIdFromUrl(body.url) : body.nodeId ?? null;
+    const nodeId = body.url ? figmaNodeId(body.url) : body.nodeId ?? null;
     const apiUrl = nodeId
       ? `https://api.figma.com/v1/files/${fileKey}/nodes?ids=${encodeURIComponent(nodeId)}`
       : `https://api.figma.com/v1/files/${fileKey}?depth=2`;
 
     const res = await fetch(apiUrl, { headers });
-    if (res.status === 403) return fail(req, "Invalid or expired Figma token", 403);
-    if (res.status === 404) return fail(req, "File not found — ensure it is shared publicly", 404);
+    const failure = figmaStatusResponse(req, res, "file");
+    if (failure) return failure;
     if (!res.ok) return fail(req, `Figma API error ${res.status}`, 502);
     return json(req, await res.json());
   }
@@ -82,6 +108,8 @@ Deno.serve(async req => {
       `https://api.figma.com/v1/images/${fileKey}?ids=${encodeURIComponent(body.nodeId)}&format=${format}${scale}`,
       { headers },
     );
+    const failure = figmaStatusResponse(req, res, "file");
+    if (failure) return failure;
     if (!res.ok) return json(req, { url: null });
 
     const data = await res.json() as { images?: Record<string, string | null> };
@@ -102,8 +130,26 @@ Deno.serve(async req => {
   return fail(req, `Unknown action: ${body.action}`);
 });
 
-function nodeIdFromUrl(url: string): string | null {
-  const m = url.match(/node-id=([^&#]+)/);
-  // URL uses dashes (1-23), API uses colons (1:23)
-  return m ? decodeURIComponent(m[1]).replace(/-/g, ":") : null;
+async function testToken(req: Request, caller: Caller): Promise<Response> {
+  if (!canEdit(caller)) return fail(req, "Only an editor or admin can test the Figma token", 403);
+
+  const token = await getSecret("figma");
+  if (!token) return json(req, { error: "no-token" }, 503);
+
+  const res = await fetch("https://api.figma.com/v1/me", {
+    headers: { "X-Figma-Token": token },
+  });
+  const failure = figmaStatusResponse(req, res, "token");
+  if (failure) return failure;
+  if (!res.ok) {
+    void res.body?.cancel();
+    return fail(req, `Figma API error ${res.status}`, 502);
+  }
+
+  const data = await res.json() as { id?: string; handle?: string; email?: string };
+  return json(req, {
+    id: typeof data.id === "string" ? data.id : "",
+    handle: typeof data.handle === "string" ? data.handle : "",
+    email: typeof data.email === "string" ? data.email : "",
+  });
 }
