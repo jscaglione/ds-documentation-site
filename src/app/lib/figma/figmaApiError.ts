@@ -1,5 +1,7 @@
 // Maps Figma HTTP failures the proxy should pass through unchanged.
-// 429 is never retried here — the caller waits and tries again.
+// An identical copy lives at supabase/functions/_shared/figmaApiError.ts
+// because Edge Function deploys only bundle supabase/functions. Keep the two
+// files the same. 429 is never retried here — the caller waits and tries again.
 
 export type FigmaErrorTarget = "file" | "token";
 

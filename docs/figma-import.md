@@ -28,7 +28,9 @@ Import design tokens. Use the Figma Variables API where it is available (Enterpr
 
 ## Shared parser
 
-`src/app/lib/figma/parseFigmaUrl.ts` is the one URL parser. It accepts `figma.com` `/file/`, `/design/`, `/proto/`, and `/board/` links, including branch links (`/branch/:branchKey`). The file key sent to the REST API is the branch key when the URL is a branch. Node ids accept `1-2`, `1:2`, and percent-encoded forms, and come back as `1:2`.
+The URL parser accepts `figma.com` `/file/`, `/design/`, `/proto/`, and `/board/` links, including branch links (`/branch/:branchKey`). The file key sent to the REST API is the branch key when the URL is a branch. Node ids accept `1-2`, `1:2`, and percent-encoded forms, and come back as `1:2`.
+
+The docs UI imports `src/app/lib/figma/parseFigmaUrl.ts`. Edge Function deploys only bundle `supabase/functions`, so `figma-proxy` imports an identical copy at `supabase/functions/_shared/parseFigmaUrl.ts` (and `figmaApiError.ts` beside it). Keep those copies the same.
 
 ## Planned pull requests
 

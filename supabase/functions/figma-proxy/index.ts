@@ -12,8 +12,8 @@
 // Figma 429 is returned as 429 with Retry-After copied through. This function
 // does not retry rate limits — the caller waits and tries again.
 
-import { figmaApiError, figmaErrorHeaders } from "../../../src/app/lib/figma/figmaApiError.ts";
-import { figmaFileKey, figmaNodeId } from "../../../src/app/lib/figma/parseFigmaUrl.ts";
+import { figmaApiError, figmaErrorHeaders } from "../_shared/figmaApiError.ts";
+import { figmaFileKey, figmaNodeId } from "../_shared/parseFigmaUrl.ts";
 import {
   adminClient, canEdit, corsHeaders, fail, getCaller, getSecret, json, type Caller,
 } from "../_shared/util.ts";

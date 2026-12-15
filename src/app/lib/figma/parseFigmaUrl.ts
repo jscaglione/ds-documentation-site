@@ -1,4 +1,6 @@
-// Pure Figma URL parser shared by the docs UI and the figma-proxy Edge Function.
+// Pure Figma URL parser. An identical copy lives at
+// supabase/functions/_shared/parseFigmaUrl.ts because Edge Function deploys
+// only bundle supabase/functions. Keep the two files the same.
 // Branch links use the branch key as the REST file key — that is what the
 // Figma API expects. Node ids are returned in API form (`1:2`), whether the
 // URL wrote them as `1-2`, `1:2`, or percent-encoded.
