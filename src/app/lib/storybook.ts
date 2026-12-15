@@ -7,9 +7,87 @@ export interface ParsedStorybookRef {
   sourceUrl: string;
 }
 
-export function getDefaultStorybookOrigin(): string {
-  const raw = import.meta.env.VITE_STORYBOOK_URL as string | undefined;
-  return raw ? raw.replace(/\/+$/, "") : "";
+/** Dev-only fallback. Production never uses this unless an admin or env var sets it. */
+export const DEV_STORYBOOK_ORIGIN = "http://localhost:6006";
+
+/** Keeps a subpath such as /ds-documentation-site/storybook, not just the host. */
+export function storybookBaseFromUrl(url: URL): string {
+  const path = url.pathname.replace(/\/(iframe|index)\.html$/i, "").replace(/\/+$/, "");
+  return `${url.origin}${path}`;
+}
+
+export function normalizeStorybookUrl(raw: string | null | undefined): string {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return "";
+  try {
+    const url = new URL(trimmed);
+    if ((url.protocol === "http:" || url.protocol === "https:") && url.hostname) {
+      return storybookBaseFromUrl(url);
+    }
+  } catch {
+    // Not an absolute URL; the caller validates it.
+  }
+  return trimmed.replace(/\/+$/, "");
+}
+
+export function isHttpStorybookUrl(raw: string): boolean {
+  try {
+    const url = new URL(raw);
+    return (url.protocol === "http:" || url.protocol === "https:") && url.hostname.length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function isLoopbackStorybookUrl(raw: string): boolean {
+  try {
+    const host = new URL(raw).hostname.replace(/^\[|\]$/g, "");
+    return host === "localhost" || host === "127.0.0.1" || host === "::1";
+  } catch {
+    return false;
+  }
+}
+
+function readBuildEnv(): { url?: string; dev: boolean } {
+  const env = import.meta.env;
+  return {
+    url: env?.VITE_STORYBOOK_URL as string | undefined,
+    dev: Boolean(env?.DEV),
+  };
+}
+
+/**
+ * Site setting, then VITE_STORYBOOK_URL, then localhost only in dev.
+ * Returns "" when production has none of those — callers must not iframe that.
+ */
+export function resolveStorybookOrigin(
+  siteSetting: string | null | undefined,
+  env: { url?: string | null; dev: boolean } = readBuildEnv(),
+): string {
+  const fromSite = normalizeStorybookUrl(siteSetting);
+  if (fromSite && isHttpStorybookUrl(fromSite)) return fromSite;
+
+  const fromEnv = normalizeStorybookUrl(env.url);
+  if (fromEnv && isHttpStorybookUrl(fromEnv)) return fromEnv;
+
+  if (env.dev) return DEV_STORYBOOK_ORIGIN;
+  return "";
+}
+
+/**
+ * The resolved site-wide origin wins, so an admin change retargets every embed.
+ * With nothing resolved, a previously pasted non-local URL can still render.
+ * A stored localhost origin never becomes an iframe in that case.
+ */
+export function originForEmbed(storedOrigin: string, resolvedOrigin: string): string {
+  if (resolvedOrigin) return resolvedOrigin;
+  const stored = normalizeStorybookUrl(storedOrigin);
+  if (stored && isHttpStorybookUrl(stored) && !isLoopbackStorybookUrl(stored)) return stored;
+  return "";
+}
+
+export function getDefaultStorybookOrigin(siteSetting?: string | null): string {
+  return resolveStorybookOrigin(siteSetting);
 }
 
 export function isComponentDocsPath(pathname: string): boolean {
@@ -36,7 +114,7 @@ export function parseStorybookInput(
       origin: fallbackOrigin,
       storyId,
       viewMode,
-      sourceUrl: `${fallbackOrigin}/?path=/${viewMode}/${storyId}`,
+      sourceUrl: `${fallbackOrigin}/index.html?path=/${viewMode}/${storyId}`,
     };
   }
 
@@ -47,7 +125,7 @@ export function parseStorybookInput(
     return null;
   }
 
-  const origin = url.origin;
+  const origin = storybookBaseFromUrl(url);
   const hashQuery = url.hash.startsWith("#") ? url.hash.slice(1).replace(/^\//, "") : "";
   const hashParams = new URLSearchParams(hashQuery.startsWith("?") ? hashQuery.slice(1) : hashQuery.includes("=") ? hashQuery : "");
   const idParam = url.searchParams.get("id") || hashParams.get("id");
@@ -91,5 +169,7 @@ export function storybookOpenUrl(
   storyId: string,
   viewMode: StorybookViewMode,
 ): string {
-  return `${origin}/?path=/${viewMode}/${storyId}`;
+  // index.html keeps the link on a real file. The docs worker sends extensionless
+  // paths that miss an asset back to the docs app.
+  return `${origin}/index.html?path=/${viewMode}/${storyId}`;
 }

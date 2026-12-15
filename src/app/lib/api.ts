@@ -319,4 +319,45 @@ export function aiGenerateDoc(block: {
   return invoke<{ overview: string; guidelines: string }>("ai-generate", block);
 }
 
+// ─── Site settings ───────────────────────────────────────────────────────────
+
+export const STORYBOOK_URL_KEY = "storybook_url";
+
+/**
+ * Public read of one setting. Missing table (migration not applied yet) and
+ * any other read error resolve to null so the docs still render.
+ */
+export async function loadSiteSetting(key: string): Promise<string | null> {
+  if (!supabase) return null;
+
+  try {
+    const { data, error } = await supabase
+      .from("site_settings")
+      .select("value")
+      .eq("key", key)
+      .maybeSingle();
+
+    if (error || !data) return null;
+    const value = typeof data.value === "string" ? data.value.trim() : "";
+    return value || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function saveSiteSetting(key: string, value: string | null): Promise<void> {
+  if (!supabase) throw new Error("Supabase is not configured");
+
+  const { error } = await supabase
+    .from("site_settings")
+    .upsert({ key, value }, { onConflict: "key" });
+
+  if (error) {
+    const missing = error.code === "PGRST205" || error.code === "42P01" || /site_settings/i.test(error.message);
+    throw new Error(missing
+      ? "The site settings table is not available yet. Apply the latest Supabase migration, then try again."
+      : error.message);
+  }
+}
+
 export { isSupabaseConfigured };
