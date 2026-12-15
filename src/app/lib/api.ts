@@ -15,14 +15,24 @@ async function invoke<T>(name: string, body: unknown): Promise<T> {
 
   const ctx = (error as { context?: Response }).context;
   if (ctx && typeof ctx.json === "function") {
+    const status = typeof ctx.status === "number" ? ctx.status : 0;
+    const retryAfter = typeof ctx.headers?.get === "function" ? ctx.headers.get("retry-after") : null;
     try {
       const payload = await ctx.json() as { error?: string };
-      if (payload?.error) throw new Error(payload.error);
+      if (payload?.error) throw new Error(withRetryAfter(payload.error, status, retryAfter));
     } catch (e) {
       if (e instanceof Error && e.message) throw e;
     }
+    if (status === 429) throw new Error(withRetryAfter("Rate limit reached.", status, retryAfter));
   }
   throw new Error(error.message);
+}
+
+/** Append Retry-After when a 429 body does not already say when to retry. */
+function withRetryAfter(message: string, status: number, retryAfter: string | null): string {
+  const wait = retryAfter?.trim() || "";
+  if (status !== 429 || !wait || /retry after/i.test(message)) return message;
+  return `${message} Retry after ${wait}.`;
 }
 
 // ─── Doc state (the edit-mode CMS payload) ───────────────────────────────────
@@ -278,6 +288,11 @@ export async function deleteCredential(service: string): Promise<void> {
 
 export function figmaFetchNode(url: string) {
   return invoke<unknown>("figma-proxy", { action: "node", url });
+}
+
+/** Cheap check of the saved Figma token. The proxy calls GET /v1/me. */
+export function figmaTestToken() {
+  return invoke<{ id: string; handle: string; email: string }>("figma-proxy", { action: "me" });
 }
 
 export function figmaFetchImage(

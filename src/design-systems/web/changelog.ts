@@ -2,6 +2,27 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.7.0",
+    date: "Unreleased",
+    tag: "minor",
+    summary: "Figma import foundations: test a saved token, and surface Figma rate limits instead of hiding them.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Settings: Test token checks the saved Figma personal access token and shows the Figma handle and email, or the error.",
+        ],
+      },
+      {
+        type: "changed",
+        items: [
+          "Figma rate limits now come back as 429 with Retry-After, and the request is not retried automatically.",
+          "Figma 403 and 404 responses include a short explanation (token or file access, or file/node not found).",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.6.0",
     date: "Dec 15, 2026",
     tag: "minor",

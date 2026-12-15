@@ -4,6 +4,7 @@ import { useEditMode, FigmaBlock, FigmaComponentProp, FigmaVariantSpec, FigmaTex
 import { useAuth } from "../contexts/AuthContext";
 import { figmaFetchNode, figmaFetchImage, aiGenerateDoc } from "../lib/api";
 import { EditableText } from "./EditableText";
+import { figmaFileKey, figmaNodeId, isFigmaUrl } from "../lib/figma/parseFigmaUrl";
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
@@ -16,23 +17,8 @@ const HEIGHT_PRESETS = [
 
 // ─── Utilities ──────────────────────────────────────────────────────────────
 
-function isFigmaUrl(url: string) {
-  return /https?:\/\/(www\.)?figma\.com\/(design|file|proto|board)\//.test(url);
-}
-
 function toEmbedUrl(url: string) {
   return `https://www.figma.com/embed?embed_host=share&url=${encodeURIComponent(url)}`;
-}
-
-function getFileKey(url: string): string | null {
-  const m = url.match(/figma\.com\/(?:design|file|proto|board)\/([^/?#]+)/);
-  return m?.[1] ?? null;
-}
-
-function getNodeId(url: string): string | null {
-  const m = url.match(/node-id=([^&#]+)/);
-  // URL uses dashes (1-23), API uses colons (1:23)
-  return m ? decodeURIComponent(m[1]).replace(/-/g, ":") : null;
 }
 
 function truncateUrl(url: string, max = 58) {
@@ -342,8 +328,8 @@ function BooleanToggle({ value, onChange }: { value: boolean; onChange: (v: bool
 function ComponentPlayground({ block }: { block: FigmaBlock }) {
   const { isEditing, removeFigmaBlock } = useEditMode();
   const { isAdmin } = useAuth();
-  const fileKey = useMemo(() => getFileKey(block.url), [block.url]);
-  const nodeIdFromUrl = useMemo(() => getNodeId(block.url), [block.url]);
+  const fileKey = useMemo(() => figmaFileKey(block.url), [block.url]);
+  const nodeIdFromUrl = useMemo(() => figmaNodeId(block.url), [block.url]);
 
   const isComponentSet = block.nodeType === "COMPONENT_SET";
   const hasVariants = (block.variantSpecs?.length ?? 0) > 0;
@@ -1061,7 +1047,7 @@ function FigmaEmbedBlock({ block }: { block: FigmaBlock }) {
     fetchedRef.current = true;
 
     updateFigmaBlock(block.id, { fetchState: "loading" });
-    const hasNodeId = !!getNodeId(block.url);
+    const hasNodeId = !!figmaNodeId(block.url);
 
     apiFetchNodeData(block.url)
       .then(data => {
