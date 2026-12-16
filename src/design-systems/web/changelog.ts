@@ -3,7 +3,7 @@ import type { ChangelogEntry } from "../types";
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
     version: "2.10.0",
-    date: "Unreleased",
+    date: "Dec 16, 2026",
     tag: "minor",
     summary: "Published Figma color, type, and effect styles show on the Colors and Typography pages.",
     changes: [
