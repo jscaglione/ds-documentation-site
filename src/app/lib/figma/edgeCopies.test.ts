@@ -45,4 +45,10 @@ describe("edge function copies", () => {
       read("src/app/lib/figma/discardPlan.ts"),
     );
   });
+
+  it("keeps resync diffing identical inside supabase/functions", () => {
+    expect(read("supabase/functions/_shared/resync.ts")).toBe(
+      read("src/app/lib/figma/resync.ts"),
+    );
+  });
 });

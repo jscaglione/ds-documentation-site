@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
+import { ResyncPanel, SyncBadge } from "../components/ResyncPanel";
 import {
   DraftComponentSummary,
   DraftTokenSummary,
@@ -134,6 +135,13 @@ export function ComponentDraftsPage() {
       ))}
       {error && <p style={{ color: "#991B1B", fontFamily: "var(--font-sans)", fontSize: "0.8125rem" }}>{error}</p>}
       {notice && <p style={{ color: "#166534", fontFamily: "var(--font-sans)", fontSize: "0.8125rem" }}>{notice}</p>}
+      {canEdit && (
+        <ResyncPanel
+          componentIds={[...selectedComponents]}
+          tokenIds={[...selectedTokens]}
+          sourceId={drafts.find(row => row.sourceId)?.sourceId ?? null}
+        />
+      )}
       <h2 style={sectionStyle}>Components</h2>
       <ul className="flex flex-col" style={{ listStyle: "none", margin: "0 0 1.5rem", padding: 0 }}>
         {drafts.map(row => (
@@ -143,6 +151,7 @@ export function ComponentDraftsPage() {
               {row.displayName}
             </Link>
             <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--muted-foreground)" }}>{row.slug}</span>
+            <SyncBadge status={row.syncStatus} checkedAt={row.lastCheckedAt} />
           </li>
         ))}
       </ul>

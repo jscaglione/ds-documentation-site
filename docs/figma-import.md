@@ -40,7 +40,7 @@ The docs UI imports `src/app/lib/figma/parseFigmaUrl.ts`. Edge Function deploys 
 4. **Import, images, draft and publish.** `figma-import` action `import` writes draft `doc_components` and `design_tokens`, stores PNG thumbnails in `figma-assets`, and stops on HTTP 429 with the remaining node ids in `figma_import_runs.resume`. Publish one page, or many at `/components/drafts`. Migration `20261216010000_figma_import_resume.sql` adds that resume column. Apply it by hand.
 
 Discarding drafts is `figma-import` action `discard`. It deletes only `status = 'draft'` components and tokens. Component deletes also remove `doc_component_assets` rows and the files in `figma-assets`. Published rows are not deleted. A `figma_sources` row is kept even after its drafts are gone, so the same file can be imported again. Migration `20261216020000_figma_import_run_link.sql` adds `import_run_id` so one import can be discarded together. Apply it before deploying the updated function.
-5. **Re-sync and diff.** Refresh from Figma and ask the admin before replacing edits.
+5. **Re-sync and diff.** `figma-import` actions `resync-check` and `resync-apply` compare Figma-owned fields and, after approval, update props, variants, metadata, token values, and thumbnails. Page text in `content` is never written. Missing nodes are marked `removed` and kept. Migration `20261216030000_figma_resync.sql` adds `figma_snapshot`, `sync_status`, `removed_in_figma_at`, and `last_checked_at`. Apply it before deploying.
 6. **Tokens and styles.** Variables API when the file allows it, otherwise styles from the file JSON.
 7. **Cleanup.** Storybook links on imported pages, close the anonymous image-export path in `figma-proxy`, and tighten CORS (it currently defaults to `*`).
 
