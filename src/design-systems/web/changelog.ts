@@ -2,6 +2,20 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.12.1",
+    date: "Dec 16, 2026",
+    tag: "patch",
+    summary: "A clean npm install matches the lockfile on npm 10, 11, and 12.",
+    changes: [
+      {
+        type: "fixed",
+        items: [
+          "package-lock.json now records the optional platform packages for TypeScript 7.0.2, and the bundled dependencies of the Tailwind wasm build. npm ci succeeds without changing any previously resolved version.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.12.0",
     date: "Dec 16, 2026",
     tag: "minor",
