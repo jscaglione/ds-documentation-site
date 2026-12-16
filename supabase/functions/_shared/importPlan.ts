@@ -5,6 +5,7 @@
 
 import { nextAvailableComponent, type TakenComponentNames } from "./componentName.ts";
 import { figmaApiError } from "./figmaApiError.ts";
+import { styleValueFromNode, type StyleValue } from "./styleValue.ts";
 
 export type TokenKind = "color" | "typography" | "effect";
 
@@ -37,6 +38,8 @@ export interface TokenDraft {
   description: string;
   mode: "";
   status: "draft";
+  /** Paint, type, or effect fields. Identity only until a node read fills them. */
+  value: StyleValue;
 }
 
 export interface ImageFetchResult {
@@ -90,9 +93,18 @@ export function mapStylesToTokenDrafts(styles: {
       description: style.description,
       mode: "",
       status: "draft",
+      value: { figmaNodeId: style.nodeId, description: style.description },
     });
   }
   return drafts;
+}
+
+/** Replace the placeholder value with the fields read from the style node. */
+export function applyStyleDocument(draft: TokenDraft, document: unknown): TokenDraft {
+  return {
+    ...draft,
+    value: styleValueFromNode(draft.nodeId, draft.description, document, draft.tokenType),
+  };
 }
 
 export function tokenIdentity(draft: Pick<TokenDraft, "collection" | "name">): string {

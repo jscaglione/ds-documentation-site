@@ -4,6 +4,7 @@
 
 import { figmaApiError } from "./figmaApiError.ts";
 import { FigmaRequestError } from "./discover.ts";
+import { styleValueKey, styleValueSummary, type StyleValue } from "./styleValue.ts";
 
 export type SyncStatus = "unknown" | "in_sync" | "changes" | "removed";
 
@@ -61,7 +62,7 @@ export interface StoredTokenSync {
   id: string;
   name: string;
   tokenType: string;
-  value: { figmaNodeId?: string; description?: string };
+  value: { figmaNodeId?: string; description?: string } & Record<string, unknown>;
   snapshot: { description: string; tokenType: string };
 }
 
@@ -69,6 +70,7 @@ export interface LiveStyle {
   nodeId: string;
   description: string;
   tokenType: string;
+  value: StyleValue;
 }
 
 export interface TokenSyncDiff {
@@ -167,11 +169,13 @@ export function diffToken(stored: StoredTokenSync, live: LiveStyle | null): Toke
     return { id: stored.id, name: stored.name, nodeId, syncStatus: "removed", changes: [] };
   }
   const changes: TokenSyncDiff["changes"] = [];
-  if (stored.snapshot.description !== live.description) {
+  const storedKey = styleValueKey(stored.value);
+  const liveKey = styleValueKey(live.value);
+  if (stored.snapshot.description !== live.description || storedKey !== liveKey) {
     changes.push({
       field: "value",
-      before: stored.snapshot.description,
-      after: live.description,
+      before: styleValueSummary(stored.value),
+      after: styleValueSummary({ ...live.value, description: live.description }),
       applies: true,
     });
   }
@@ -207,7 +211,7 @@ export function tokenApplyUpdate(
     removed_in_figma_at: null,
   };
   if (allow.has("value")) {
-    update.value = { ...stored.value, description: live.description, figmaNodeId: live.nodeId };
+    update.value = { ...live.value, figmaNodeId: live.nodeId, description: live.description };
   }
   if (allow.has("tokenType")) update.token_type = live.tokenType;
   return update;

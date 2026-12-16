@@ -1,6 +1,5 @@
 // Turn a design_tokens row into the fields the Colors and Typography pages show.
-// Imported styles currently store { figmaNodeId, description }. Paint and type
-// metrics are read when value also carries them, including a Figma node style.
+// Style imports store hex, fills, font metrics, or effects beside figmaNodeId and description.
 
 export interface TokenRow {
   id: string;
@@ -27,6 +26,7 @@ export interface ColorTokenView extends TokenFlags {
   hex: string | null;
   css: string | null;
   copyText: string | null;
+  fillKind: string | null;
 }
 
 export interface TypeTokenView extends TokenFlags {
@@ -55,6 +55,7 @@ export function presentColor(row: TokenRow): ColorTokenView {
     hex: color?.hex ?? null,
     css: color?.css ?? null,
     copyText: color?.hex ?? null,
+    fillKind: text(asRecord(row.value)?.fillKind) || null,
     ...flags(row),
   };
 }

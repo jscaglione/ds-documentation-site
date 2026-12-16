@@ -52,6 +52,7 @@ describe("mapStylesToTokenDrafts", () => {
         description: "Brand",
         mode: "",
         status: "draft",
+        value: { figmaNodeId: "2:1", description: "Brand" },
       },
       {
         nodeId: "2:2",
@@ -61,6 +62,7 @@ describe("mapStylesToTokenDrafts", () => {
         description: "",
         mode: "",
         status: "draft",
+        value: { figmaNodeId: "2:2", description: "" },
       },
       {
         nodeId: "2:3",
@@ -70,6 +72,7 @@ describe("mapStylesToTokenDrafts", () => {
         description: "Card",
         mode: "",
         status: "draft",
+        value: { figmaNodeId: "2:3", description: "Card" },
       },
     ]);
   });

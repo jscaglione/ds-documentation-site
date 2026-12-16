@@ -90,15 +90,59 @@ describe("diffToken", () => {
 
   it("diffs the value and flags a style that disappeared", () => {
     expect(diffToken(token, null).syncStatus).toBe("removed");
-    const diff = diffToken(token, { nodeId: "2:1", description: "Brand v2", tokenType: "color" });
+    const diff = diffToken(token, {
+      nodeId: "2:1",
+      description: "Brand v2",
+      tokenType: "color",
+      value: { figmaNodeId: "2:1", description: "Brand v2" },
+    });
     expect(diff.syncStatus).toBe("changes");
     expect(diff.changes[0]).toMatchObject({ field: "value", before: "Brand", after: "Brand v2", applies: true });
+  });
+
+  it("flags a missing paint or type value and writes it without touching page text", () => {
+    const draft = {
+      ...token,
+      tokenType: "typography",
+      value: { figmaNodeId: "2:42", description: "" },
+      snapshot: { description: "", tokenType: "typography" },
+    };
+    const live = {
+      nodeId: "2:42",
+      description: "",
+      tokenType: "typography",
+      value: {
+        figmaNodeId: "2:42",
+        description: "",
+        fontFamily: "Plus Jakarta Sans",
+        fontSize: 16,
+        fontWeight: 400,
+        lineHeight: "24px",
+      },
+    };
+    const diff = diffToken(draft, live);
+    expect(diff.syncStatus).toBe("changes");
+    expect(diff.changes[0]).toMatchObject({
+      field: "value",
+      before: "No value",
+      after: "Plus Jakarta Sans · 16px · 400 · 24px",
+      applies: true,
+    });
+    const update = tokenApplyUpdate(draft, live, ["value", "content", "status"]);
+    expect(update).not.toHaveProperty("content");
+    expect(update).not.toHaveProperty("status");
+    expect(update.value).toEqual(live.value);
   });
 
   it("updates the token value and not its publish status", () => {
     const update = tokenApplyUpdate(
       token,
-      { nodeId: "2:1", description: "Brand v2", tokenType: "effect" },
+      {
+        nodeId: "2:1",
+        description: "Brand v2",
+        tokenType: "effect",
+        value: { figmaNodeId: "2:1", description: "Brand v2" },
+      },
       ["value", "tokenType", "status"],
     );
     expect(update).not.toHaveProperty("status");

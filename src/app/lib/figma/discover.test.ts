@@ -21,7 +21,7 @@ function routes(map: Record<string, Response | (() => Response)>): typeof fetch 
 }
 
 describe("discoverFigmaFile", () => {
-  it("maps published components, sets, and styles without reading the file", async () => {
+  it("merges local file styles into the published library with one shallow read", async () => {
     const calls: string[] = [];
     const fetchImpl: typeof fetch = async input => {
       const url = String(input);
@@ -57,12 +57,21 @@ describe("discoverFigmaFile", () => {
           },
         });
       }
+      if (url.includes("depth=1")) {
+        return jsonResponse({
+          styles: {
+            "2:1": { name: "Color/Primary", styleType: "FILL", description: "Brand" },
+            "2:8": { name: "Local/Ink", styleType: "FILL", description: "Not published" },
+          },
+        });
+      }
       return jsonResponse({ unexpected: true }, 500);
     };
 
     const result = await discoverFigmaFile(FILE, "token", fetchImpl);
-    expect(calls).toHaveLength(3);
-    expect(calls.every(url => !url.includes("depth="))).toBe(true);
+    expect(calls).toHaveLength(4);
+    expect(calls.some(url => url.includes("depth=1"))).toBe(true);
+    expect(calls.some(url => url.includes("depth=2"))).toBe(false);
     expect(result.source).toBe("library");
     expect(result.components).toEqual([
       { nodeId: "1:1", name: "Button", description: "Actions", kind: "component_set" },
@@ -71,6 +80,7 @@ describe("discoverFigmaFile", () => {
     expect(result.styles.map(style => [style.name, style.tokenType])).toEqual([
       ["Body", "typography"],
       ["Color/Primary", "color"],
+      ["Local/Ink", "color"],
       ["Shadow", "effect"],
     ]);
   });

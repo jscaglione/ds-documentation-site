@@ -51,4 +51,10 @@ describe("edge function copies", () => {
       read("src/app/lib/figma/resync.ts"),
     );
   });
+
+  it("keeps style value extraction identical inside supabase/functions", () => {
+    expect(read("supabase/functions/_shared/styleValue.ts")).toBe(
+      read("src/app/lib/figma/styleValue.ts"),
+    );
+  });
 });
