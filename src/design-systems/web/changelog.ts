@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.14.1",
+    date: "Dec 16, 2026",
+    tag: "patch",
+    summary: "Coding agents use Modern Web Guidance 1.0.5 for HTML, CSS, and client-side JavaScript, with telemetry off.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "The Modern Web Guidance skill is installed for Cursor and generic coding agents that read .agents/skills.",
+          "Skill commands are pinned to modern-web-guidance@1.0.5. The pin is deliberate and is bumped on purpose when the skill is updated.",
+          "Telemetry is off in .mwgrc.",
+          "CLAUDE.md tells coding agents to use the Modern Web Guidance skill for HTML, CSS, and client-side JavaScript.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.14.0",
     date: "Dec 16, 2026",
     tag: "minor",
