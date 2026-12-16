@@ -3,7 +3,7 @@ import type { ChangelogEntry } from "../types";
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
     version: "2.9.0",
-    date: "Unreleased",
+    date: "Dec 15, 2026",
     tag: "minor",
     summary: "Editors can check Figma for changes and apply them without replacing page text.",
     changes: [
