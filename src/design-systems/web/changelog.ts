@@ -2,6 +2,20 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.13.1",
+    date: "Dec 16, 2026",
+    tag: "patch",
+    summary: "Coding agents use Modern Web Guidance for HTML, CSS, and client-side JavaScript.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "The Modern Web Guidance skill is installed for Cursor and generic coding agents that read .agents/skills.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.13.0",
     date: "Dec 16, 2026",
     tag: "minor",
