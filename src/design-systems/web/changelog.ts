@@ -3,7 +3,7 @@ import type { ChangelogEntry } from "../types";
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
     version: "2.12.0",
-    date: "Unreleased",
+    date: "Dec 16, 2026",
     tag: "minor",
     summary: "Public pages no longer call Figma. Only editors and admins can use the proxy.",
     changes: [
