@@ -1,4 +1,5 @@
 import { DocPage, DocSection, CodeBlock } from "../components/DocPage";
+import { FigmaTypeTokens } from "../components/FigmaTokenSections";
 
 const TYPE_SCALE = [
   { name: "Display", size: "2.5rem", weight: 700, letterSpacing: "-0.03em", lineHeight: "1.15", sample: "Build with a consistent design language." },
@@ -151,6 +152,8 @@ export function TypographyPage() {
           ))}
         </div>
       </DocSection>
+
+      <FigmaTypeTokens />
 
       <DocSection
         id="usage"
