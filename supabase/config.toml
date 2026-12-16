@@ -8,3 +8,7 @@ verify_jwt = false
 
 [functions.ai-generate]
 verify_jwt = true
+
+[functions.figma-import]
+# Editors and admins only. The function also checks can_edit() itself.
+verify_jwt = true

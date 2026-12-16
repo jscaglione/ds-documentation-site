@@ -1,5 +1,15 @@
 import { supabase, isSupabaseConfigured, Profile, UserRole } from "./supabase";
 import type { AddedNavItem, FigmaBlock, StorybookBlock } from "../contexts/EditModeContext";
+import type { DiscoverResult, PreviewComponent } from "./figma/discover";
+
+export type {
+  DiscoveredComponent,
+  DiscoveredStyle,
+  DiscoverResult,
+  PreviewComponent,
+  TokenKind,
+  VariantProp,
+} from "./figma/discover";
 
 // ─── Edge function plumbing ──────────────────────────────────────────────────
 
@@ -293,6 +303,27 @@ export function figmaFetchNode(url: string) {
 /** Cheap check of the saved Figma token. The proxy calls GET /v1/me. */
 export function figmaTestToken() {
   return invoke<{ id: string; handle: string; email: string }>("figma-proxy", { action: "me" });
+}
+
+/** List components and styles in a Figma file. Does not write anything. */
+export function figmaDiscover(url: string) {
+  return invoke<DiscoverResult>("figma-import", { action: "discover", url });
+}
+
+/** Metadata for the selected nodes, with draft titles that avoid existing names. */
+export function figmaPreview(input: {
+  url: string;
+  nodeIds: string[];
+  reservedDisplayNames?: string[];
+  reservedSlugs?: string[];
+}) {
+  return invoke<{ components: PreviewComponent[] }>("figma-import", {
+    action: "preview",
+    url: input.url,
+    nodeIds: input.nodeIds,
+    reservedDisplayNames: input.reservedDisplayNames,
+    reservedSlugs: input.reservedSlugs,
+  });
 }
 
 export function figmaFetchImage(

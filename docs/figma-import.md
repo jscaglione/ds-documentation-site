@@ -36,7 +36,7 @@ The docs UI imports `src/app/lib/figma/parseFigmaUrl.ts`. Edge Function deploys 
 
 1. **Foundations** (this change). Vitest, the shared URL parser, 429/403/404 handling in `figma-proxy`, and a Test token button on `/admin`. No import UI yet.
 2. **Schema and storage.** Migration `supabase/migrations/20261216000000_figma_import.sql`: `figma_sources`, `doc_components`, `doc_component_assets`, `figma_import_runs`, `design_tokens`, and a private `figma-assets` bucket. `ImportedComponentPage` is at `/components/:slug`. Numbered titles come from `nextAvailableComponent` in `src/app/lib/figma/componentName.ts` (`Button`, `Button 2`, slug `button-2`). Apply the migration by hand; the app does not push it.
-3. **Discovery and preview UI.** Paste a URL, list the components, preview before saving.
+3. **Discovery and preview UI.** Edge Function `figma-import` (`discover`, `preview`) lists published components, component sets, and color/text/effect styles, then previews draft titles. The Import button stays disabled until the next PR. Deploy `supabase/functions/figma-import/index.ts` together with `_shared/discover.ts`, `_shared/componentName.ts`, `_shared/figmaApiError.ts`, `_shared/parseFigmaUrl.ts`, and `_shared/util.ts`.
 4. **Import, images, draft and publish.** Write draft pages and images. Publish one component or a selected set.
 5. **Re-sync and diff.** Refresh from Figma and ask the admin before replacing edits.
 6. **Tokens and styles.** Variables API when the file allows it, otherwise styles from the file JSON.
