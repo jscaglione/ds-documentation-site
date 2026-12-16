@@ -215,6 +215,11 @@ describe("theme contrast", () => {
     "secondary",
     "sidebar",
     "sidebar-accent",
+    "topbar",
+    "input-background",
+    "input-background-card",
+    "input-background-topbar",
+    "input-background-sidebar",
   ] as const;
 
   it("meets WCAG AA for text and UI tokens in light and dark", () => {
@@ -244,17 +249,33 @@ describe("theme contrast", () => {
       pair(`${mode} scrollbar`, tone("scrollbar-thumb"), tone("scrollbar-track"), 3);
       pair(`${mode} scrollbar on page`, tone("scrollbar-thumb"), tone("background"), 3);
       hairline(`${mode} sidebar border`, tone("sidebar-border"), tone("sidebar"));
-      pair(`${mode} input text`, tone("foreground"), tone("input-background"), 4.5);
-      pair(`${mode} input placeholder`, tone("muted-foreground"), tone("input-background"), 4.5);
-      for (const surface of ["background", "card", "sidebar"] as const) {
-        const fill = resolved(tone("input-background"));
+      const fills = {
+        background: "input-background",
+        card: "input-background-card",
+        topbar: "input-background-topbar",
+        sidebar: "input-background-sidebar",
+      } as const;
+      for (const [surface, fillName] of Object.entries(fills)) {
+        const fill = resolved(tone(fillName));
         const ground = resolved(tone(surface));
         const ratio = contrast(fill, ground);
-        expect(
-          ratio,
-          `${mode} input fill/${surface}: ${fill} on ${ground} = ${ratio.toFixed(2)}`,
-        ).toBeGreaterThan(1.1);
-        expect(ratio, `${mode} input fill/${surface} stays understated`).toBeLessThan(1.8);
+        const label = `${mode} input fill/${surface}: ${fill} on ${ground} = ${ratio.toFixed(2)}`;
+        if (mode === "light" && (surface === "card" || surface === "topbar")) {
+          expect(ratio, label).toBeLessThan(1.02);
+        } else if (mode === "light") {
+          expect(ratio, label).toBeGreaterThan(1.2);
+          expect(ratio, `${label} stays understated`).toBeLessThan(1.5);
+        } else {
+          expect(ratio, label).toBeGreaterThan(1.15);
+          expect(ratio, `${label} stays one step`).toBeLessThan(1.35);
+        }
+      }
+      if (mode === "light") {
+        const page = resolved(tone("background"));
+        const card = resolved(tone("card"));
+        const cardOnPage = contrast(card, page);
+        expect(cardOnPage, `light card/page = ${cardOnPage.toFixed(2)}`).toBeGreaterThan(1.2);
+        expect(cardOnPage, "light card/page stays understated").toBeLessThan(1.5);
       }
       for (const chart of ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"]) {
         pair(`${mode} ${chart}/background`, tone(chart), tone("background"), 3);
@@ -280,6 +301,14 @@ describe("theme contrast", () => {
     expect(css).toContain(
       "--input: light-dark(var(--ds-color-border-light), var(--ds-color-border-dark));",
     );
+    expect(css).toContain(
+      "--topbar: light-dark(var(--ds-color-topbar-light), var(--ds-color-topbar-dark));",
+    );
+    for (const name of ["input-background", "input-background-card", "input-background-topbar", "input-background-sidebar"]) {
+      expect(css).toContain(
+        `--${name}: light-dark(var(--ds-color-${name}-light), var(--ds-color-${name}-dark));`,
+      );
+    }
     expect(css).toContain('color-scheme: light dark;');
     expect(css).toContain(':root[data-theme="light"]');
     expect(css).toContain(':root[data-theme="dark"]');

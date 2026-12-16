@@ -27,7 +27,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
     <header
       className={`fixed top-0 left-0 right-0 z-50 h-14 flex items-center ${slimMobile ? "px-2 gap-2 md:px-4 md:gap-4" : "px-4 gap-4"}`}
       style={{
-        background: "var(--card)",
+        background: "var(--topbar)",
         borderBottom: "1px solid var(--border)",
       }}
     >
@@ -115,7 +115,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
         <div
           className="flex items-center gap-2 px-3 h-8 transition-all duration-150"
           style={{
-            background: "var(--input-background)",
+            background: "var(--input-background-topbar)",
             border: `1px solid ${searchFocused ? "var(--primary)" : "var(--border)"}`,
             borderRadius: "var(--radius)",
             boxShadow: searchFocused ? `0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent)` : "none",

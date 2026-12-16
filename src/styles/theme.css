@@ -24,7 +24,8 @@
     --font-weight-normal: 400;
     --radius: 0.25rem;
 
-    --ds-color-background-light: #F7F7F9;
+    /* Gray page. White cards and fields separate at about 1.23:1. Body, secondary, link, and danger text stay at 4.5:1. */
+    --ds-color-background-light: #E6E7EC;
     --ds-color-background-dark: #12131A;
     --ds-color-foreground-light: #0E0F16;
     --ds-color-foreground-dark: #F4F5F8;
@@ -32,16 +33,26 @@
     --ds-color-card-dark: #1C1D27;
     --ds-color-popover-light: #FFFFFF;
     --ds-color-popover-dark: #242532;
-    --ds-color-muted-light: #EAEBF1;
+    /* A step lighter than the gray page, so chips still show on it and on white cards. */
+    --ds-color-muted-light: #F4F5F8;
     --ds-color-muted-dark: #2C2E3C;
     --ds-color-secondary-light: #EFF0F5;
     --ds-color-secondary-dark: #2C2E3C;
-    --ds-color-sidebar-light: #F2F2F6;
+    /* Same gray as the page. The hairline still marks the column. White is reserved for cards, the top bar, and fields. */
+    --ds-color-sidebar-light: #E6E7EC;
     --ds-color-sidebar-dark: #181924;
-    /* Field well. Darker than the light page, a step above the dark page. Under 2:1 so it stays quiet. */
-    --ds-color-input-background-light: #E2E4EC;
-    --ds-color-input-background-dark: #323446;
-    --ds-color-sidebar-accent-light: #E6E7EF;
+    --ds-color-topbar-light: #FFFFFF;
+    --ds-color-topbar-dark: #1C1D27;
+    /* Light fields are white. Dark fields are one step lighter than the surface they sit on. */
+    --ds-color-input-background-light: #FFFFFF;
+    --ds-color-input-background-dark: #24252C;
+    --ds-color-input-background-card-light: #FFFFFF;
+    --ds-color-input-background-card-dark: #2D2E38;
+    --ds-color-input-background-topbar-light: #FFFFFF;
+    --ds-color-input-background-topbar-dark: #2D2E38;
+    --ds-color-input-background-sidebar-light: #FFFFFF;
+    --ds-color-input-background-sidebar-dark: #2A2B35;
+    --ds-color-sidebar-accent-light: #FFFFFF;
     --ds-color-sidebar-accent-dark: #2C2E3C;
     --ds-color-secondary-hover-light: #E2E3EA;
     --ds-color-secondary-hover-dark: #363848;
@@ -84,7 +95,8 @@
     --ds-color-chart-2-dark: #3DDC97;
     --ds-color-chart-3-light: #B45309;
     --ds-color-chart-3-dark: #FCD34D;
-    --ds-color-chart-4-light: #EC4899;
+    /* Deepened so the pink still clears 3:1 on the gray page. */
+    --ds-color-chart-4-light: #E23D90;
     --ds-color-chart-4-dark: #F472B6;
     --ds-color-chart-5-light: #8B5CF6;
     --ds-color-chart-5-dark: #C4B5FD;
@@ -140,7 +152,11 @@
     /* Follows the hairline. A custom theme can point this at the strong pair above. */
     --border-strong: light-dark(var(--ds-color-border-light), var(--ds-color-border-dark));
     --input: light-dark(var(--ds-color-border-light), var(--ds-color-border-dark));
+    --topbar: light-dark(var(--ds-color-topbar-light), var(--ds-color-topbar-dark));
     --input-background: light-dark(var(--ds-color-input-background-light), var(--ds-color-input-background-dark));
+    --input-background-card: light-dark(var(--ds-color-input-background-card-light), var(--ds-color-input-background-card-dark));
+    --input-background-topbar: light-dark(var(--ds-color-input-background-topbar-light), var(--ds-color-input-background-topbar-dark));
+    --input-background-sidebar: light-dark(var(--ds-color-input-background-sidebar-light), var(--ds-color-input-background-sidebar-dark));
     --switch-background: light-dark(var(--ds-color-switch-background-light), var(--ds-color-switch-background-dark));
     --ring: light-dark(var(--ds-color-ring-light), var(--ds-color-ring-dark));
     --chart-1: light-dark(var(--ds-color-chart-1-light), var(--ds-color-chart-1-dark));
@@ -239,6 +255,11 @@
     --border: CanvasText;
     --border-strong: CanvasText;
     --input: CanvasText;
+    --topbar: Canvas;
+    --input-background: Field;
+    --input-background-card: Field;
+    --input-background-topbar: Field;
+    --input-background-sidebar: Field;
     --ring: Highlight;
     --sidebar: Canvas;
     --sidebar-foreground: CanvasText;
@@ -272,7 +293,11 @@
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
+  --color-topbar: var(--topbar);
   --color-input-background: var(--input-background);
+  --color-input-background-card: var(--input-background-card);
+  --color-input-background-topbar: var(--input-background-topbar);
+  --color-input-background-sidebar: var(--input-background-sidebar);
   --color-switch-background: var(--switch-background);
   --color-ring: var(--ring);
   --color-chart-1: var(--chart-1);

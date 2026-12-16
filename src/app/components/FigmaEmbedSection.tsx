@@ -530,8 +530,8 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
                         padding: "5px 8px",
                         paddingRight: isDirty ? "26px" : "8px",
                         background: isDirty
-                          ? "color-mix(in srgb,var(--primary) 5%,var(--input-background))"
-                          : "var(--input-background)",
+                          ? "color-mix(in srgb,var(--primary) 5%,var(--input-background-card))"
+                          : "var(--input-background-card)",
                         border: "1px solid",
                         borderColor: isDirty ? "var(--primary)" : "var(--border)",
                         borderRadius: "var(--radius)",

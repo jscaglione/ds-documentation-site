@@ -39,7 +39,7 @@ export function ThemingPage() {
           language="css"
           code={`/* Primitives. A custom theme overrides these. */
 :root {
-  --ds-color-background-light: #F7F7F9;
+  --ds-color-background-light: #E6E7EC;
   --ds-color-background-dark: #12131A;
   --background: light-dark(
     var(--ds-color-background-light),
@@ -120,8 +120,11 @@ export function ThemingPage() {
             <tbody>
               {[
                 { token: "--primary", default: "#2B3FE7", usage: "Main interactive color" },
-                { token: "--background", default: "#F7F7F9", usage: "Page background" },
-                { token: "--card", default: "#FFFFFF", usage: "Surface / card background" },
+                { token: "--background", default: "#E6E7EC", usage: "Page background" },
+                { token: "--sidebar", default: "#E6E7EC", usage: "Sidebar. Same gray as the page" },
+                { token: "--card", default: "#FFFFFF", usage: "Cards" },
+                { token: "--topbar", default: "#FFFFFF", usage: "Top bar" },
+                { token: "--input-background", default: "#FFFFFF", usage: "Fields on the page. Dark mode is one step lighter than the page" },
                 { token: "--foreground", default: "#0E0F16", usage: "Primary text" },
                 { token: "--muted-foreground", default: "#636474", usage: "Secondary text, labels" },
                 { token: "--border", default: "8% ink", usage: "Dividers, cards, inputs, buttons" },
@@ -134,7 +137,7 @@ export function ThemingPage() {
                   key={row.token}
                   style={{
                     background: i % 2 === 0 ? "var(--card)" : "transparent",
-                    borderBottom: i < 9 ? "1px solid var(--border)" : "none",
+                    borderBottom: i < 12 ? "1px solid var(--border)" : "none",
                   }}
                 >
                   <td style={{ padding: "10px 16px" }}>

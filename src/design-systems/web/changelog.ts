@@ -5,14 +5,14 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
     version: "2.14.2",
     date: "Dec 16, 2026",
     tag: "patch",
-    summary: "Borders are hairlines again, including inputs, buttons, and the theme control.",
+    summary: "Alternative to the hairline branch: a gray page, white fields, and a dark-mode field that lifts off its surface.",
     changes: [
       {
         type: "changed",
         items: [
-          "--border is the hairline from before 2.14.0: 8% ink on the page, and the same mix in dark mode. Sidebar and top-bar edges use the 7% mix they had then. Inputs, search fields, outline buttons, chips, icon tiles, the theme choice, and paste fields use that hairline too.",
-          "Inputs and search fields use --input-background, a gray well that is a step darker than the light page and a step above the dark page. Placeholder and typed text stay at least 4.5:1 on that fill. Outline and quiet buttons stay unfilled.",
-          "--border-strong and --input are defined and follow the same hairline. A custom theme can point --border-strong at a stronger pair later. Focus rings stay on --ring.",
+          "Light mode: the page is #E6E7EC. Cards and the top bar are white. Inputs and search fields are white, with the same hairline border. The sidebar uses the page gray so white stays reserved for cards, the top bar, and fields. The sidebar hairline still marks the column, and a nav hover lifts to white.",
+          "Dark mode: each field is one step lighter than the surface it sits on. --input-background is for the page, --input-background-card for cards, --input-background-topbar for the top bar, and --input-background-sidebar for the sidebar.",
+          "Hairlines stay on --border. --border-strong still follows that hairline until a custom theme overrides it. Focus rings stay on --ring. Body text, secondary text, placeholder text, and links stay at least 4.5:1 on the surfaces this changes. The chart pink is slightly deeper so it stays at 3:1 on the gray page.",
         ],
       },
     ],

@@ -469,7 +469,7 @@ export function Sidebar({
         <div className="md:hidden px-3 py-2 border-b" style={{ borderColor: "var(--sidebar-border)" }}>
           <div
             className="flex items-center gap-2 px-2.5 min-h-11"
-            style={{ background: "var(--input-background)", border: "1px solid var(--border)", borderRadius: "var(--radius)" }}
+            style={{ background: "var(--input-background-sidebar)", border: "1px solid var(--border)", borderRadius: "var(--radius)" }}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ color: "var(--muted-foreground)" }}>
               <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />

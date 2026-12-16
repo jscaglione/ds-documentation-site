@@ -177,7 +177,7 @@ function UsersTab() {
   const inputStyle: React.CSSProperties = {
     fontFamily: "var(--font-sans)", fontSize: "0.8125rem", padding: "5px 8px",
     border: "1px solid var(--border)", borderRadius: "var(--radius)",
-    background: "var(--input-background)", color: "var(--foreground)", outline: "none", width: "100%",
+    background: "var(--input-background-card)", color: "var(--foreground)", outline: "none", width: "100%",
   };
 
   if (loading) return <Spinner />;
@@ -648,7 +648,7 @@ function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke
             placeholder={placeholder}
             autoFocus
             onKeyDown={e => { if (e.key === "Enter") handleSave(); if (e.key === "Escape") setEditing(false); }}
-            style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: "0.8125rem", padding: "7px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius)", outline: "none", background: "var(--input-background)", color: "var(--foreground)" }}
+            style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: "0.8125rem", padding: "7px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius)", outline: "none", background: "var(--input-background-card)", color: "var(--foreground)" }}
           />
           <button
             onClick={handleSave}
@@ -747,7 +747,7 @@ function StorybookUrlCard() {
             placeholder={loaded ? "https://example.com/storybook" : "Loading…"}
             onChange={e => { setDraft(e.target.value); setSaved(null); setError(null); }}
             onKeyDown={e => { if (e.key === "Enter") void onSave(); }}
-            style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: "0.8125rem", padding: "7px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius)", outline: "none", background: "var(--input-background)", color: "var(--foreground)", opacity: loaded ? 1 : 0.6 }}
+            style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: "0.8125rem", padding: "7px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius)", outline: "none", background: "var(--input-background-card)", color: "var(--foreground)", opacity: loaded ? 1 : 0.6 }}
           />
           <button
             onClick={() => void onSave()}
@@ -862,7 +862,7 @@ function ApiKeysTab() {
   const inputStyle: React.CSSProperties = {
     fontFamily: "var(--font-sans)", fontSize: "0.8125rem", padding: "7px 10px",
     border: "1px solid var(--border)", borderRadius: "var(--radius)",
-    background: "var(--input-background)", color: "var(--foreground)", outline: "none", width: "100%",
+    background: "var(--input-background-card)", color: "var(--foreground)", outline: "none", width: "100%",
   };
 
   async function save(service: string, secret: string) {
@@ -1151,7 +1151,7 @@ export function AdminPage() {
   return (
     <div style={{ minHeight: "calc(100vh - 56px)", background: "var(--background)" }}>
       {/* Page header */}
-      <div style={{ borderBottom: "1px solid var(--border)", background: "var(--card)" }}>
+      <div style={{ borderBottom: "1px solid var(--border)", background: "var(--topbar)" }}>
         <div className="max-w-5xl mx-auto px-6">
           {/* Breadcrumb */}
           <div className="flex items-center gap-1.5 pt-5 pb-1">
