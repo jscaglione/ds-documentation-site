@@ -3,7 +3,7 @@ import type { ChangelogEntry } from "../types";
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
     version: "2.11.0",
-    date: "Unreleased",
+    date: "Dec 16, 2026",
     tag: "minor",
     summary: "Figma style imports store the color, type, and effect values, and re-sync can fill tokens that were saved without them.",
     changes: [
