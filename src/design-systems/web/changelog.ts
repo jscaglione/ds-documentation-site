@@ -5,12 +5,14 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
     version: "2.7.0",
     date: "Unreleased",
     tag: "minor",
-    summary: "Figma import foundations: test a saved token, and surface Figma rate limits instead of hiding them.",
+    summary: "Figma import, in progress: token test, rate-limit errors, and draft component pages.",
     changes: [
       {
         type: "added",
         items: [
           "Settings: Test token checks the saved Figma personal access token and shows the Figma handle and email, or the error.",
+          "Imported components have their own page at /components/:slug. Visitors see it after it is published. Editors can open a draft, which is marked Draft.",
+          "When an imported name is already used, the new page is titled Button 2 (slug button-2), then Button 3, and does not replace the existing page.",
         ],
       },
       {

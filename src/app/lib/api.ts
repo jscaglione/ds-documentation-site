@@ -360,4 +360,91 @@ export async function saveSiteSetting(key: string, value: string | null): Promis
   }
 }
 
+// ─── Imported Figma components ───────────────────────────────────────────────
+
+export type PublishStatus = "draft" | "published";
+export type DesignTokenType = "color" | "typography" | "spacing" | "effect";
+export type ImportRunStatus = "running" | "succeeded" | "failed" | "rate_limited";
+export type ComponentAssetKind = "image" | "thumbnail" | "svg";
+
+export interface DocComponentContent {
+  description?: string;
+  body?: string;
+}
+
+export interface DocComponent {
+  id: string;
+  slug: string;
+  name: string;
+  displayName: string;
+  status: PublishStatus;
+  publishedAt: string | null;
+  figmaSourceId: string | null;
+  figmaNodeId: string | null;
+  content: DocComponentContent;
+  props: unknown[];
+  variants: unknown[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DocComponentLoad =
+  | { state: "unconfigured" }
+  | { state: "unavailable" }
+  | { state: "not-found" }
+  | { state: "ready"; component: DocComponent };
+
+interface DocComponentRow {
+  id: string;
+  slug: string;
+  name: string;
+  display_name: string;
+  status: PublishStatus;
+  published_at: string | null;
+  figma_source_id: string | null;
+  figma_node_id: string | null;
+  content: DocComponentContent | null;
+  props: unknown[] | null;
+  variants: unknown[] | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapDocComponent(row: DocComponentRow): DocComponent {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    displayName: row.display_name,
+    status: row.status,
+    publishedAt: row.published_at,
+    figmaSourceId: row.figma_source_id,
+    figmaNodeId: row.figma_node_id,
+    content: row.content ?? {},
+    props: row.props ?? [],
+    variants: row.variants ?? [],
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/** One imported component page. Drafts come back only for editors, via RLS. */
+export async function loadDocComponentBySlug(slug: string): Promise<DocComponentLoad> {
+  if (!supabase) return { state: "unconfigured" };
+
+  const { data, error } = await supabase
+    .from("doc_components")
+    .select("id, slug, name, display_name, status, published_at, figma_source_id, figma_node_id, content, props, variants, created_at, updated_at")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (error) {
+    const missing = error.code === "PGRST205" || error.code === "42P01" || /doc_components/i.test(error.message);
+    if (missing) return { state: "unavailable" };
+    throw new Error(error.message);
+  }
+  if (!data) return { state: "not-found" };
+  return { state: "ready", component: mapDocComponent(data as DocComponentRow) };
+}
+
 export { isSupabaseConfigured };
