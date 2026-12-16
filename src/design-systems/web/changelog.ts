@@ -3,7 +3,7 @@ import type { ChangelogEntry } from "../types";
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
     version: "2.8.0",
-    date: "Unreleased",
+    date: "Dec 15, 2026",
     tag: "minor",
     summary: "Editors can throw away Figma import drafts, including their images and tokens.",
     changes: [
