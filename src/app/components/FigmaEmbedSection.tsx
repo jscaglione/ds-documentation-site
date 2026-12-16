@@ -253,7 +253,7 @@ function BooleanToggle({ value, onChange }: { value: boolean; onChange: (v: bool
       aria-checked={value}
       style={{
         width: "36px", height: "20px", borderRadius: "10px", flexShrink: 0,
-        background: value ? "var(--primary)" : "var(--switch-background)",
+        background: value ? "var(--primary)" : "var(--border)",
         border: "none", cursor: "pointer", position: "relative",
         transition: "background 0.2s",
       }}
@@ -389,9 +389,9 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
           <button
             onClick={() => removeFigmaBlock(block.id)}
             title="Remove this Figma import"
-            style={{ width: "22px", height: "22px", display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid var(--border-strong)", borderRadius: "var(--radius)", cursor: "pointer", color: "var(--muted-foreground)", flexShrink: 0, transition: "all 0.1s" }}
+            style={{ width: "22px", height: "22px", display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid var(--border)", borderRadius: "var(--radius)", cursor: "pointer", color: "var(--muted-foreground)", flexShrink: 0, transition: "all 0.1s" }}
             onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "var(--danger-muted)"; el.style.borderColor = "var(--destructive)"; el.style.color = "var(--destructive)"; }}
-            onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "none"; el.style.borderColor = "var(--border-strong)"; el.style.color = "var(--muted-foreground)"; }}
+            onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "none"; el.style.borderColor = "var(--border)"; el.style.color = "var(--muted-foreground)"; }}
           >
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -487,7 +487,7 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
                         cursor: "pointer",
                         transition: "all 0.1s",
                         background: selected[prop.name] === opt ? "var(--primary)" : "var(--background)",
-                        borderColor: selected[prop.name] === opt ? "var(--primary)" : "var(--border-strong)",
+                        borderColor: selected[prop.name] === opt ? "var(--primary)" : "var(--border)",
                         color: selected[prop.name] === opt ? "var(--primary-foreground)" : "var(--foreground)",
                       }}
                     >
@@ -530,10 +530,10 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
                         padding: "5px 8px",
                         paddingRight: isDirty ? "26px" : "8px",
                         background: isDirty
-                          ? "color-mix(in srgb,var(--primary) 5%,var(--background))"
-                          : "var(--background)",
+                          ? "color-mix(in srgb,var(--primary) 5%,var(--input-background))"
+                          : "var(--input-background)",
                         border: "1px solid",
-                        borderColor: isDirty ? "var(--primary)" : "var(--border-strong)",
+                        borderColor: isDirty ? "var(--primary)" : "var(--border)",
                         borderRadius: "var(--radius)",
                         outline: "none",
                         color: "var(--foreground)",
@@ -541,7 +541,7 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
                         transition: "border-color 0.15s, background 0.15s",
                       }}
                       onFocus={e => { (e.currentTarget as HTMLElement).style.borderColor = "var(--primary)"; }}
-                      onBlur={e => { (e.currentTarget as HTMLElement).style.borderColor = isDirty ? "var(--primary)" : "var(--border-strong)"; }}
+                      onBlur={e => { (e.currentTarget as HTMLElement).style.borderColor = isDirty ? "var(--primary)" : "var(--border)"; }}
                     />
                     {isDirty && (
                       <button
@@ -645,7 +645,7 @@ function EmbedIframe({ block }: { block: FigmaBlock }) {
           </span>
         )}
         {isEditing && (
-          <div className="flex items-center" style={{ border: "1px solid var(--border-strong)", borderRadius: "var(--radius)", overflow: "hidden", flexShrink: 0 }}>
+          <div className="flex items-center" style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden", flexShrink: 0 }}>
             {HEIGHT_PRESETS.map((p, i) => (
               <button key={p.label} onClick={() => updateFigmaBlockHeight(block.id, p.value)} title={`${p.value}px`}
                 style={{ padding: "2px 7px", fontFamily: "var(--font-mono)", fontSize: "0.625rem", fontWeight: 600, background: block.height === p.value ? "var(--foreground)" : "var(--card)", color: block.height === p.value ? "var(--background)" : "var(--muted-foreground)", border: "none", borderRight: i < HEIGHT_PRESETS.length - 1 ? "1px solid var(--border)" : "none", cursor: "pointer", transition: "all 0.1s" }}>
@@ -656,9 +656,9 @@ function EmbedIframe({ block }: { block: FigmaBlock }) {
         )}
         {isEditing && (
           <button onClick={() => removeFigmaBlock(block.id)}
-            style={{ width: "22px", height: "22px", display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid var(--border-strong)", borderRadius: "var(--radius)", cursor: "pointer", color: "var(--muted-foreground)", flexShrink: 0, transition: "all 0.1s" }}
+            style={{ width: "22px", height: "22px", display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid var(--border)", borderRadius: "var(--radius)", cursor: "pointer", color: "var(--muted-foreground)", flexShrink: 0, transition: "all 0.1s" }}
             onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "var(--danger-muted)"; el.style.borderColor = "var(--destructive)"; el.style.color = "var(--destructive)"; }}
-            onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "none"; el.style.borderColor = "var(--border-strong)"; el.style.color = "var(--muted-foreground)"; }}
+            onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "none"; el.style.borderColor = "var(--border)"; el.style.color = "var(--muted-foreground)"; }}
           >
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
               <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -998,7 +998,7 @@ function FigmaImportBar({ pageId }: { pageId: string }) {
     <div>
       <div
         className="flex items-center gap-2.5"
-        style={{ padding: "10px 14px", border: focused ? "1px solid var(--primary)" : "1px dashed var(--border-strong)", borderRadius: "var(--radius)", background: focused ? "color-mix(in srgb,var(--primary) 3%,var(--card))" : "var(--card)", transition: "border-color 0.15s,background 0.15s", boxShadow: focused ? "0 0 0 3px color-mix(in srgb,var(--primary) 12%,transparent)" : "none" }}
+        style={{ padding: "10px 14px", border: focused ? "1px solid var(--primary)" : "1px dashed var(--border)", borderRadius: "var(--radius)", background: focused ? "color-mix(in srgb,var(--primary) 3%,var(--input-background))" : "var(--input-background)", transition: "border-color 0.15s,background 0.15s", boxShadow: focused ? "0 0 0 3px color-mix(in srgb,var(--primary) 12%,transparent)" : "none" }}
       >
         <FigmaIcon size={14} />
         <input ref={inputRef} type="url" value={url} placeholder="Paste a Figma design or component URL…"

@@ -115,8 +115,8 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
         <div
           className="flex items-center gap-2 px-3 h-8 transition-all duration-150"
           style={{
-            background: searchFocused ? "var(--card)" : "var(--muted)",
-            border: `1px solid ${searchFocused ? "var(--primary)" : "var(--border-strong)"}`,
+            background: "var(--input-background)",
+            border: `1px solid ${searchFocused ? "var(--primary)" : "var(--border)"}`,
             borderRadius: "var(--radius)",
             boxShadow: searchFocused ? `0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent)` : "none",
           }}
@@ -222,7 +222,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
               fontWeight: 500,
               color: "var(--foreground)",
               background: "transparent",
-              border: "1px solid var(--border-strong)",
+              border: "1px solid var(--border)",
               borderRadius: "var(--radius)",
               cursor: "pointer",
             }}

@@ -38,8 +38,9 @@
     --ds-color-secondary-dark: #2C2E3C;
     --ds-color-sidebar-light: #F2F2F6;
     --ds-color-sidebar-dark: #181924;
-    --ds-color-input-background-light: #F0F0F4;
-    --ds-color-input-background-dark: #222433;
+    /* Field well. Darker than the light page, a step above the dark page. Under 2:1 so it stays quiet. */
+    --ds-color-input-background-light: #E2E4EC;
+    --ds-color-input-background-dark: #323446;
     --ds-color-sidebar-accent-light: #E6E7EF;
     --ds-color-sidebar-accent-dark: #2C2E3C;
     --ds-color-secondary-hover-light: #E2E3EA;
@@ -62,7 +63,7 @@
     /* Decorative hairline. 8% ink, the pre-2.14.0 page border. Not a control boundary. */
     --ds-color-border-light: rgba(14, 15, 22, 0.08);
     --ds-color-border-dark: rgba(244, 245, 248, 0.08);
-    /* Control boundary. Meets 3:1 against page, card, muted, and sidebar surfaces. */
+    /* Stronger control pair, kept for a later custom theme. Not used by default. */
     --ds-color-border-strong-light: #81828B;
     --ds-color-border-strong-dark: #787A88;
     --ds-color-ring-light: #2B3FE7;
@@ -136,8 +137,9 @@
     --destructive-foreground: light-dark(var(--ds-color-destructive-foreground-light), var(--ds-color-destructive-foreground-dark));
     --destructive-hover: light-dark(var(--ds-color-destructive-hover-light), var(--ds-color-destructive-hover-dark));
     --border: light-dark(var(--ds-color-border-light), var(--ds-color-border-dark));
-    --border-strong: light-dark(var(--ds-color-border-strong-light), var(--ds-color-border-strong-dark));
-    --input: light-dark(var(--ds-color-border-strong-light), var(--ds-color-border-strong-dark));
+    /* Follows the hairline. A custom theme can point this at the strong pair above. */
+    --border-strong: light-dark(var(--ds-color-border-light), var(--ds-color-border-dark));
+    --input: light-dark(var(--ds-color-border-light), var(--ds-color-border-dark));
     --input-background: light-dark(var(--ds-color-input-background-light), var(--ds-color-input-background-dark));
     --switch-background: light-dark(var(--ds-color-switch-background-light), var(--ds-color-switch-background-dark));
     --ring: light-dark(var(--ds-color-ring-light), var(--ds-color-ring-dark));
@@ -316,6 +318,12 @@
     outline-offset: 2px;
   }
 
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--muted-foreground);
+    opacity: 1;
+  }
+
   h1 {
     font-size: var(--text-2xl);
     font-weight: var(--font-weight-medium);
@@ -410,7 +418,7 @@
 .ds-theme-options label:has(:checked) {
   background: var(--card);
   color: var(--foreground);
-  border-color: var(--border-strong);
+  border-color: var(--border);
 }
 
 .ds-theme-options input {

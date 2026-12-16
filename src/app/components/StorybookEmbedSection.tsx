@@ -49,7 +49,7 @@ function StorybookFrame({ block, origin, pending = false }: { block: StorybookBl
           {block.viewMode}
         </span>
         {isEditing && (
-          <div className="flex items-center" style={{ border: "1px solid var(--border-strong)", borderRadius: "var(--radius)", overflow: "hidden", flexShrink: 0 }}>
+          <div className="flex items-center" style={{ border: "1px solid var(--border)", borderRadius: "var(--radius)", overflow: "hidden", flexShrink: 0 }}>
             {HEIGHT_PRESETS.map((p, i) => (
               <button
                 key={p.label}
@@ -76,9 +76,9 @@ function StorybookFrame({ block, origin, pending = false }: { block: StorybookBl
         {isEditing && (
           <button
             onClick={() => removeStorybookBlock(block.id)}
-            style={{ width: "22px", height: "22px", display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid var(--border-strong)", borderRadius: "var(--radius)", cursor: "pointer", color: "var(--muted-foreground)", flexShrink: 0, transition: "all 0.1s" }}
+            style={{ width: "22px", height: "22px", display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid var(--border)", borderRadius: "var(--radius)", cursor: "pointer", color: "var(--muted-foreground)", flexShrink: 0, transition: "all 0.1s" }}
             onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "var(--danger-muted)"; el.style.borderColor = "var(--destructive)"; el.style.color = "var(--destructive)"; }}
-            onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "none"; el.style.borderColor = "var(--border-strong)"; el.style.color = "var(--muted-foreground)"; }}
+            onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "none"; el.style.borderColor = "var(--border)"; el.style.color = "var(--muted-foreground)"; }}
           >
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
               <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
@@ -182,9 +182,9 @@ function StorybookImportBar({ pageId }: { pageId: string }) {
         className="flex items-center gap-2.5"
         style={{
           padding: "10px 14px",
-          border: focused ? "1px solid var(--primary)" : "1px dashed var(--border-strong)",
+          border: focused ? "1px solid var(--primary)" : "1px dashed var(--border)",
           borderRadius: "var(--radius)",
-          background: focused ? "color-mix(in srgb,var(--primary) 3%,var(--card))" : "var(--card)",
+          background: focused ? "color-mix(in srgb,var(--primary) 3%,var(--input-background))" : "var(--input-background)",
           transition: "border-color 0.15s,background 0.15s",
           boxShadow: focused ? "0 0 0 3px color-mix(in srgb,var(--primary) 12%,transparent)" : "none",
         }}

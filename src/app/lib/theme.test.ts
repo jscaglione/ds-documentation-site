@@ -214,7 +214,6 @@ describe("theme contrast", () => {
     "muted",
     "secondary",
     "sidebar",
-    "input-background",
     "sidebar-accent",
   ] as const;
 
@@ -226,7 +225,6 @@ describe("theme contrast", () => {
         pair(`${mode} muted-foreground/${surface}`, tone("muted-foreground"), tone(surface), 4.5);
         pair(`${mode} primary/${surface}`, tone("primary"), tone(surface), 4.5);
         pair(`${mode} destructive/${surface}`, tone("destructive"), tone(surface), 4.5);
-        pair(`${mode} border-strong/${surface}`, tone("border-strong"), tone(surface), 3);
         hairline(`${mode} border/${surface}`, tone("border"), tone(surface));
         pair(`${mode} ring/${surface}`, tone("ring"), tone(surface), 3);
       }
@@ -246,6 +244,18 @@ describe("theme contrast", () => {
       pair(`${mode} scrollbar`, tone("scrollbar-thumb"), tone("scrollbar-track"), 3);
       pair(`${mode} scrollbar on page`, tone("scrollbar-thumb"), tone("background"), 3);
       hairline(`${mode} sidebar border`, tone("sidebar-border"), tone("sidebar"));
+      pair(`${mode} input text`, tone("foreground"), tone("input-background"), 4.5);
+      pair(`${mode} input placeholder`, tone("muted-foreground"), tone("input-background"), 4.5);
+      for (const surface of ["background", "card", "sidebar"] as const) {
+        const fill = resolved(tone("input-background"));
+        const ground = resolved(tone(surface));
+        const ratio = contrast(fill, ground);
+        expect(
+          ratio,
+          `${mode} input fill/${surface}: ${fill} on ${ground} = ${ratio.toFixed(2)}`,
+        ).toBeGreaterThan(1.1);
+        expect(ratio, `${mode} input fill/${surface} stays understated`).toBeLessThan(1.8);
+      }
       for (const chart of ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"]) {
         pair(`${mode} ${chart}/background`, tone(chart), tone("background"), 3);
         pair(`${mode} ${chart}/card`, tone(chart), tone("card"), 3);
@@ -259,11 +269,17 @@ describe("theme contrast", () => {
   });
 
   it("maps semantic tokens through light-dark so a custom theme can override either half", () => {
-    for (const name of ["background", "foreground", "primary", "primary-foreground", "border", "border-strong", "ring", "muted-foreground"]) {
+    for (const name of ["background", "foreground", "primary", "primary-foreground", "border", "ring", "muted-foreground"]) {
       expect(css).toContain(
         `--${name}: light-dark(var(--ds-color-${name}-light), var(--ds-color-${name}-dark));`,
       );
     }
+    expect(css).toContain(
+      "--border-strong: light-dark(var(--ds-color-border-light), var(--ds-color-border-dark));",
+    );
+    expect(css).toContain(
+      "--input: light-dark(var(--ds-color-border-light), var(--ds-color-border-dark));",
+    );
     expect(css).toContain('color-scheme: light dark;');
     expect(css).toContain(':root[data-theme="light"]');
     expect(css).toContain(':root[data-theme="dark"]');

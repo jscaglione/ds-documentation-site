@@ -5,13 +5,14 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
     version: "2.14.2",
     date: "Dec 16, 2026",
     tag: "patch",
-    summary: "Dividers are hairlines again. Inputs, buttons, and other controls keep a border that meets 3:1.",
+    summary: "Borders are hairlines again, including inputs, buttons, and the theme control.",
     changes: [
       {
         type: "changed",
         items: [
-          "--border is the decorative hairline from before 2.14.0: 8% ink on the page, and the same mix in dark mode. Sidebar and top-bar edges use the 7% mix they had then.",
-          "--border-strong is the control border. It stays at least 3:1 against the surface behind it. Inputs, outline buttons, the theme choice, and other control edges use it.",
+          "--border is the hairline from before 2.14.0: 8% ink on the page, and the same mix in dark mode. Sidebar and top-bar edges use the 7% mix they had then. Inputs, search fields, outline buttons, chips, icon tiles, the theme choice, and paste fields use that hairline too.",
+          "Inputs and search fields use --input-background, a gray well that is a step darker than the light page and a step above the dark page. Placeholder and typed text stay at least 4.5:1 on that fill. Outline and quiet buttons stay unfilled.",
+          "--border-strong and --input are defined and follow the same hairline. A custom theme can point --border-strong at a stronger pair later. Focus rings stay on --ring.",
         ],
       },
     ],

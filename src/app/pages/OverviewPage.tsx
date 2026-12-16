@@ -130,7 +130,7 @@ export function OverviewPage() {
             style={{
               background: "var(--card)",
               color: "var(--foreground)",
-              border: "1px solid var(--border-strong)",
+              border: "1px solid var(--border)",
               borderRadius: "var(--radius)",
               fontFamily: "var(--font-sans)",
               fontSize: "0.875rem",

@@ -72,8 +72,8 @@ export function IconsPage() {
           <div
             className="flex items-center gap-2 px-3 h-9"
             style={{
-              background: "var(--card)",
-              border: "1px solid var(--border-strong)",
+              background: "var(--input-background)",
+              border: "1px solid var(--border)",
               borderRadius: "var(--radius)",
               maxWidth: "280px",
             }}
@@ -100,7 +100,7 @@ export function IconsPage() {
                 className="group flex flex-col items-center gap-2 p-3 transition-all duration-100"
                 style={{
                   background: isCopied ? "color-mix(in srgb, var(--primary) 8%, transparent)" : "var(--card)",
-                  border: `1px solid ${isCopied ? "var(--primary)" : "var(--border-strong)"}`,
+                  border: `1px solid ${isCopied ? "var(--primary)" : "var(--border)"}`,
                   borderRadius: "var(--radius)",
                   cursor: "pointer",
                 }}

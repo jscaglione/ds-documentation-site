@@ -46,7 +46,7 @@ export function Button({
   const variants: Record<ButtonVariant, CSSProperties> = {
     default: { background: "var(--primary)", color: "var(--primary-foreground)" },
     secondary: { background: "var(--secondary)", color: "var(--foreground)" },
-    outline: { background: "transparent", color: "var(--foreground)", border: "1px solid var(--border-strong)" },
+    outline: { background: "transparent", color: "var(--foreground)", border: "1px solid var(--border)" },
     ghost: { background: "transparent", color: "var(--foreground)" },
     destructive: { background: "var(--destructive)", color: "var(--destructive-foreground)" },
   };
