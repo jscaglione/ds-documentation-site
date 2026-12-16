@@ -115,7 +115,7 @@ function ColorGrid({ tokens }: { tokens: ColorTokenView[] }) {
                 <div style={{ background: token.css ?? "var(--muted)", height: "60px" }} />
                 <div className="px-2.5 py-2" style={{ background: "var(--card)" }}>
                   <TokenTitle name={token.name} draft={token.draft} removed={token.removed} mode={token.mode} />
-                  {token.copyText ? <CopyText text={token.copyText} /> : <p style={meta}>No color stored</p>}
+                  {token.copyText ? <CopyText text={token.copyText} /> : <p style={meta}>{fillLabel(token.fillKind)}</p>}
                 </div>
               </div>
             ))}
@@ -239,6 +239,13 @@ function CopyText({ text }: { text: string }) {
       {copied ? "Copied" : text}
     </button>
   );
+}
+
+function fillLabel(kind: string | null): string {
+  if (kind === "gradient") return "Gradient";
+  if (kind === "image") return "Image fill";
+  if (kind === "mixed") return "Mixed fill";
+  return "No color stored";
 }
 
 function specimenSize(size: string | null): string {

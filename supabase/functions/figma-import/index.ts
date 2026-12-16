@@ -5,7 +5,7 @@
 import {
   discoverFigmaFile, FigmaRequestError, previewFigmaNodes,
 } from "../_shared/discover.ts";
-import { figmaApiError, figmaErrorHeaders } from "../_shared/figmaApiError.ts";
+import { figmaErrorHeaders } from "../_shared/figmaApiError.ts";
 import { planDiscard } from "../_shared/discardPlan.ts";
 import {
   collectNodeSummaries, componentApplyUpdate, diffComponent, diffToken, tokenApplyUpdate,
@@ -14,6 +14,7 @@ import {
 import {
   fetchComponentImages, ImportRequestError, mapStylesToTokenDrafts, tokenIdentity,
 } from "../_shared/importPlan.ts";
+import { fetchStyleNodeValues } from "../_shared/styleValue.ts";
 import { parseFigmaUrl } from "../_shared/parseFigmaUrl.ts";
 import {
   adminClient, canEdit, corsHeaders, fail, getCaller, getSecret, json, type Caller,
@@ -228,6 +229,16 @@ async function runImport(
 
     const tokenDrafts = mapStylesToTokenDrafts(styles);
     const existingTokens = await tokenKeys(sourceId);
+    const freshTokens = tokenDrafts.filter(draft => !existingTokens.has(tokenIdentity(draft)));
+    const styleRead = freshTokens.length === 0
+      ? { values: [], missingNodeIds: [], rateLimited: null }
+      : await fetchStyleNodeValues(parsed.fileKey, freshTokens.map(draft => ({
+        nodeId: draft.nodeId,
+        description: draft.description,
+        tokenType: draft.tokenType,
+      })), token);
+    const valueByNode = new Map(styleRead.values.map(value => [value.figmaNodeId, value]));
+    const waitingStyles = new Set(styleRead.rateLimited?.remainingNodeIds ?? []);
     for (const draft of tokenDrafts) {
       if (existingTokens.has(tokenIdentity(draft))) {
         report.tokensSkipped += 1;
@@ -238,12 +249,13 @@ async function runImport(
         });
         continue;
       }
+      if (waitingStyles.has(draft.nodeId)) continue;
       const { error } = await adminClient().from("design_tokens").insert({
         source_id: sourceId,
         collection: draft.collection,
         name: draft.name,
         token_type: draft.tokenType,
-        value: { figmaNodeId: draft.nodeId, description: draft.description },
+        value: valueByNode.get(draft.nodeId) ?? { figmaNodeId: draft.nodeId, description: draft.description },
         mode: "",
         status: "draft",
         import_run_id: runId,
@@ -258,6 +270,14 @@ async function runImport(
       }
       report.tokensCreated += 1;
       existingTokens.add(tokenIdentity(draft));
+    }
+
+    if (styleRead.rateLimited) {
+      report.status = "rate_limited";
+      report.retryAfter = styleRead.rateLimited.retryAfter;
+      report.remainingNodeIds = styleRead.rateLimited.remainingNodeIds;
+      await finishRun(runId, report, "Figma rate limit reached before every style value was saved.");
+      return json(req, report);
     }
 
     const images = await fetchComponentImages(
@@ -471,20 +491,22 @@ async function resyncCheck(req: Request, body: Body): Promise<Response> {
   let tokenDiffs: ReturnType<typeof diffToken>[] = [];
   let tokenRate: NodeReadRate | null = null;
   if (!read.rateLimited) {
-    const styles = await fetchStyleIndex(fileKey, token);
-    if (styles.rateLimited) tokenRate = styles.rateLimited;
-    else {
-      const byNode = new Map(styles.styles.map(style => [style.nodeId, style]));
-      for (const row of loaded.tokens) {
-        const live = byNode.get(row.value.figmaNodeId ?? "") ?? null;
-        const diff = diffToken(row, live);
-        tokenDiffs.push(diff);
-        await adminClient().from("design_tokens").update({
-          sync_status: diff.syncStatus,
-          last_checked_at: new Date().toISOString(),
-          removed_in_figma_at: diff.syncStatus === "removed" ? new Date().toISOString() : null,
-        }).eq("id", row.id);
-      }
+    const styles = await fetchStyleIndex(fileKey, loaded.tokens, token);
+    tokenRate = styles.rateLimited;
+    const byNode = new Map(styles.styles.map(style => [style.nodeId, style]));
+    const waiting = new Set(styles.rateLimited?.remainingNodeIds ?? []);
+    for (const row of loaded.tokens) {
+      const nodeId = row.value.figmaNodeId ?? "";
+      if (!nodeId || waiting.has(nodeId)) continue;
+      const live = byNode.get(nodeId) ?? null;
+      if (!live && !styles.missingNodeIds.includes(nodeId)) continue;
+      const diff = diffToken(row, live);
+      tokenDiffs.push(diff);
+      await adminClient().from("design_tokens").update({
+        sync_status: diff.syncStatus,
+        last_checked_at: new Date().toISOString(),
+        removed_in_figma_at: diff.syncStatus === "removed" ? new Date().toISOString() : null,
+      }).eq("id", row.id);
     }
   }
 
@@ -555,13 +577,17 @@ async function resyncApply(req: Request, body: Body): Promise<Response> {
     applied += 1;
   }
 
-  const styles = read.rateLimited ? null : await fetchStyleIndex(fileKey, token);
-  if (styles && !styles.rateLimited) {
+  const styles = read.rateLimited ? null : await fetchStyleIndex(fileKey, loaded.tokens, token);
+  if (styles) {
     const byNode = new Map(styles.styles.map(style => [style.nodeId, style]));
+    const waiting = new Set(styles.rateLimited?.remainingNodeIds ?? []);
     const tokenFields = new Map(tokenChoices.map(row => [row.id, row.fields ?? []]));
     for (const row of loaded.tokens) {
-      const live = byNode.get(row.value.figmaNodeId ?? "") ?? null;
+      const nodeId = row.value.figmaNodeId ?? "";
+      if (!nodeId || waiting.has(nodeId)) continue;
+      const live = byNode.get(nodeId) ?? null;
       if (!live) {
+        if (!styles.missingNodeIds.includes(nodeId)) continue;
         await adminClient().from("design_tokens").update({
           sync_status: "removed",
           removed_in_figma_at: new Date().toISOString(),
@@ -574,6 +600,17 @@ async function resyncApply(req: Request, body: Body): Promise<Response> {
       update.last_checked_at = new Date().toISOString();
       await adminClient().from("design_tokens").update(update).eq("id", row.id);
       applied += 1;
+    }
+    if (styles.rateLimited) {
+      await recordSyncRun(loaded.sourceId, "rate_limited", {
+        remainingNodeIds: styles.rateLimited.remainingNodeIds,
+      }, styles.rateLimited.retryAfter);
+      return json(req, {
+        applied,
+        removed,
+        retryAfter: styles.rateLimited.retryAfter,
+        remainingNodeIds: styles.rateLimited.remainingNodeIds,
+      });
     }
   }
 
@@ -682,36 +719,32 @@ async function fileKeyFor(sourceId: string | null): Promise<string | null> {
   return typeof data?.file_key === "string" ? data.file_key : null;
 }
 
-async function fetchStyleIndex(fileKey: string, token: string): Promise<{ styles: LiveStyle[]; rateLimited: NodeReadRate | null }> {
-  const res = await fetch(`https://api.figma.com/v1/files/${encodeURIComponent(fileKey)}/styles`, {
-    headers: { "X-Figma-Token": token },
+async function fetchStyleIndex(
+  fileKey: string,
+  tokens: StoredTokenSync[],
+  token: string,
+): Promise<{ styles: LiveStyle[]; missingNodeIds: string[]; rateLimited: NodeReadRate | null }> {
+  const specs = tokens.flatMap(row => {
+    const nodeId = typeof row.value.figmaNodeId === "string" ? row.value.figmaNodeId : "";
+    if (!nodeId) return [];
+    return [{
+      nodeId,
+      description: typeof row.value.description === "string" ? row.value.description : row.snapshot.description,
+      tokenType: row.tokenType,
+    }];
   });
-  const mapped = figmaApiError(res.status, res.headers.get("Retry-After"), "file");
-  if (mapped?.status === 429) {
-    void res.body?.cancel();
-    return { styles: [], rateLimited: { retryAfter: mapped.retryAfter, remainingNodeIds: [] } };
-  }
-  if (!res.ok) {
-    void res.body?.cancel();
-    return { styles: [], rateLimited: null };
-  }
-  const body = await res.json() as { meta?: { styles?: { node_id?: string; description?: string; style_type?: string }[] } };
-  const styles: LiveStyle[] = [];
-  for (const style of body.meta?.styles ?? []) {
-    const kind = styleKind(style.style_type);
-    if (!style.node_id || !kind) continue;
-    styles.push({ nodeId: style.node_id, description: style.description?.trim() ?? "", tokenType: kind });
-  }
-  return { styles, rateLimited: null };
-}
-
-function styleKind(styleType: string | undefined): string | null {
-  switch ((styleType ?? "").toUpperCase()) {
-    case "FILL": return "color";
-    case "TEXT": return "typography";
-    case "EFFECT": return "effect";
-    default: return null;
-  }
+  const read = await fetchStyleNodeValues(fileKey, specs, token);
+  const typeByNode = new Map(specs.map(spec => [spec.nodeId, spec.tokenType]));
+  return {
+    styles: read.values.map(value => ({
+      nodeId: value.figmaNodeId,
+      description: value.description,
+      tokenType: typeByNode.get(value.figmaNodeId) ?? "color",
+      value,
+    })),
+    missingNodeIds: read.missingNodeIds,
+    rateLimited: read.rateLimited,
+  };
 }
 
 async function replaceThumbnail(componentId: string, nodeId: string, remoteUrl: string, width: number | null, height: number | null): Promise<void> {

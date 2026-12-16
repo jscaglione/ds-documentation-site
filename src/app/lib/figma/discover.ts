@@ -77,21 +77,20 @@ export async function discoverFigmaFile(
 
   let components = publishedComponents;
   let sets = publishedSets;
-  let styles = publishedStyles;
   let source: DiscoverResult["source"] = "library";
 
+  // One file read, even when published styles exist. /styles omits local styles.
+  // depth=2 is only needed when the component library was empty.
   const needComponents = components.length === 0 && sets.length === 0;
-  const needStyles = styles.length === 0;
-  if (needComponents || needStyles) {
-    const file = await get("?depth=2");
+  const file = await get(needComponents ? "?depth=2" : "?depth=1");
+  if (needComponents) {
+    const fallback = componentsFromFile(file);
+    components = fallback.components;
+    sets = fallback.sets;
     source = "file";
-    if (needComponents) {
-      const fallback = componentsFromFile(file);
-      components = fallback.components;
-      sets = fallback.sets;
-    }
-    if (needStyles) styles = stylesFromFile(file);
   }
+  const styles = mergeStyles(publishedStyles, stylesFromFile(file));
+  if (publishedStyles.length === 0 && styles.length > 0) source = "file";
 
   return {
     fileKey,
@@ -361,6 +360,11 @@ function dedupe(items: DiscoveredComponent[]): DiscoveredComponent[] {
     out.push(item);
   }
   return out;
+}
+
+/** Published styles win on a shared node id. Local styles fill the ids /styles left out. */
+export function mergeStyles(published: DiscoveredStyle[], local: DiscoveredStyle[]): DiscoveredStyle[] {
+  return dedupeStyles([...published, ...local]);
 }
 
 function dedupeStyles(items: DiscoveredStyle[]): DiscoveredStyle[] {

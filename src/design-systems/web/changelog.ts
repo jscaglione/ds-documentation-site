@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.11.0",
+    date: "Dec 16, 2026",
+    tag: "minor",
+    summary: "Figma style imports store the color, type, and effect values, and re-sync can fill tokens that were saved without them.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Import reads each style node and stores a hex, text metrics, or effects on the token. Gradient and image fills are flagged instead of dropped.",
+          "Discovery includes local styles as well as published library styles.",
+          "Check for updates flags a token whose stored value is missing or different. Apply writes that value and leaves page text alone.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.10.0",
     date: "Dec 16, 2026",
     tag: "minor",
