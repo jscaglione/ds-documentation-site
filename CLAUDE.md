@@ -2,6 +2,10 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+## Agent rules
+
+Coding agents must use the Modern Web Guidance skill (`.agents/skills/modern-web-guidance`) for HTML, CSS, and client-side JS work.
+
 ## Commands
 
 ```bash
