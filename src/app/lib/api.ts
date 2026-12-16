@@ -326,17 +326,18 @@ export function figmaPreview(input: {
   });
 }
 
-export function figmaFetchImage(
-  fileKey: string,
-  nodeId: string,
-  format: "png" | "svg" = "png",
-) {
-  return invoke<{ url: string | null; svg?: string }>("figma-proxy", {
-    action: "image",
-    fileKey,
-    nodeId,
-    format,
-  });
+/** Signed URL for a thumbnail already stored for this Figma node. No Figma call. */
+export async function loadStoredThumbnailByNode(nodeId: string): Promise<string | null> {
+  if (!supabase || !nodeId) return null;
+  const { data, error } = await supabase
+    .from("doc_component_assets")
+    .select("storage_path")
+    .eq("figma_node_id", nodeId)
+    .eq("kind", "thumbnail")
+    .limit(1);
+  if (error || !data?.[0]) return null;
+  const signed = await supabase.storage.from("figma-assets").createSignedUrl(data[0].storage_path as string, 60 * 60);
+  return signed.data?.signedUrl ?? null;
 }
 
 // ─── AI documentation drafts ─────────────────────────────────────────────────

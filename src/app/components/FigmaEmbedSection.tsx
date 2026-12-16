@@ -2,9 +2,9 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { Link } from "react-router";
 import { useEditMode, FigmaBlock, FigmaComponentProp, FigmaVariantSpec, FigmaTextOverlay } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
-import { figmaFetchNode, figmaFetchImage, aiGenerateDoc } from "../lib/api";
+import { aiGenerateDoc, figmaFetchNode, loadStoredThumbnailByNode } from "../lib/api";
 import { EditableText } from "./EditableText";
-import { figmaFileKey, figmaNodeId, isFigmaUrl } from "../lib/figma/parseFigmaUrl";
+import { figmaNodeId, isFigmaUrl } from "../lib/figma/parseFigmaUrl";
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
@@ -30,54 +30,11 @@ function truncateUrl(url: string, max = 58) {
 }
 
 // ─── Figma API ───────────────────────────────────────────────────────────────
-// All Figma calls go through the `figma-proxy` Edge Function. The personal
-// access token lives in Supabase and is never sent to the browser, so there is
-// no token argument here and no way for a page visitor to read the key.
+// Visitors never call Figma. Previews use a thumbnail already stored for the
+// node. An editor may still load metadata for a block that has not been saved.
 
 async function apiFetchNodeData(url: string) {
   return figmaFetchNode(url);
-}
-
-/** Make an SVG scale to its container by dropping fixed dimensions. */
-function makeResponsiveSvg(text: string): string {
-  return text.replace(/<svg([^>]*)>/, (_m, attrs: string) => {
-    const noFixed = attrs
-      .replace(/\s+width="[^"]*"/, "")
-      .replace(/\s+height="[^"]*"/, "");
-    return `<svg${noFixed} width="100%" height="100%">`;
-  });
-}
-
-/**
- * Rendered image for a node. For `svg` the proxy also returns the file body
- * inline — Figma's S3 URLs do not allow cross-origin reads from the browser.
- */
-async function apiFetchVariantImage(
-  fileKey: string,
-  nodeId: string,
-  format: "png" | "svg" = "png"
-): Promise<{ url: string | null; svg: string | null }> {
-  const res = await figmaFetchImage(fileKey, nodeId, format);
-  return { url: res.url, svg: res.svg ? makeResponsiveSvg(res.svg) : null };
-}
-
-function applyTextOverridesToSvg(
-  svgText: string,
-  props: FigmaComponentProp[],
-  selected: Record<string, string>
-): string {
-  let out = svgText;
-  for (const prop of props) {
-    if (prop.type !== "TEXT") continue;
-    const override = selected[prop.name];
-    if (override === undefined || override === prop.defaultValue) continue;
-    const def = prop.defaultValue;
-    if (!def) continue;
-    // Replace text content between tags — handles direct text and tspan children
-    const esc = def.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    out = out.replace(new RegExp(`(>\\s*)${esc}(\\s*<)`, "g"), `$1${override}$2`);
-  }
-  return out;
 }
 
 function parseNodeInfo(data: any, hasNodeId: boolean) {
@@ -259,18 +216,10 @@ function Spinner({ size = 20, color = "var(--primary)" }: { size?: number; color
 // ─── Component Playground ────────────────────────────────────────────────────
 
 type PreviewState =
-  | { kind: "no-token" }
   | { kind: "loading" }
   | { kind: "image"; url: string }
-  | { kind: "no-match" }
-  | { kind: "error"; msg?: string }
-  | { kind: "static" }; // single COMPONENT, no variant set — show static image
-
-/** The proxy answers with "no-token" when no Figma key is configured in /admin. */
-function toPreviewState(err: unknown): PreviewState {
-  const msg = err instanceof Error ? err.message : "Fetch failed";
-  return msg === "no-token" ? { kind: "no-token" } : { kind: "error", msg };
-}
+  | { kind: "placeholder" }
+  | { kind: "no-match" };
 
 /** Shown wherever a Figma key is required but not configured. */
 function NeedsFigmaKey({ isAdmin, compact = false }: { isAdmin: boolean; compact?: boolean }) {
@@ -327,8 +276,6 @@ function BooleanToggle({ value, onChange }: { value: boolean; onChange: (v: bool
 
 function ComponentPlayground({ block }: { block: FigmaBlock }) {
   const { isEditing, removeFigmaBlock } = useEditMode();
-  const { isAdmin } = useAuth();
-  const fileKey = useMemo(() => figmaFileKey(block.url), [block.url]);
   const nodeIdFromUrl = useMemo(() => figmaNodeId(block.url), [block.url]);
 
   const isComponentSet = block.nodeType === "COMPONENT_SET";
@@ -358,12 +305,6 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
   });
   const [previewState, setPreviewState] = useState<PreviewState>({ kind: "loading" });
 
-  const imageCache = useRef<Record<string, string>>({});
-  // SVG cache: nodeId → raw (responsive) SVG string, or null if unavailable
-  const svgCache = useRef<Record<string, string | null>>({});
-  const [baseSvg, setBaseSvg] = useState<string | null>(null);
-  const [currentSvgNodeId, setCurrentSvgNodeId] = useState<string | null>(null);
-
   // The node ID that is currently being displayed (variant child or URL node)
   const activeNodeId = useMemo<string | null>(() => {
     if (isComponentSet && hasVariants) {
@@ -377,76 +318,36 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
     return nodeIdFromUrl;
   }, [selected, block.variantSpecs, block.componentProps, isComponentSet, hasVariants, nodeIdFromUrl]);
 
-  // SVG with text overrides applied — recomputed instantly when user types
-  const displaySvg = useMemo(() => {
-    if (!baseSvg) return null;
-    return applyTextOverridesToSvg(baseSvg, block.componentProps ?? [], selected);
-  }, [baseSvg, selected, block.componentProps]);
-
-  // Fetch PNG for variant switching (fast initial display)
+  // Stored thumbnail only. Variant switches do not call Figma.
   useEffect(() => {
-    if (!fileKey) return;
-
-    if (!isComponentSet || !hasVariants) {
-      // Single COMPONENT
-      if (!nodeIdFromUrl) return;
-      if (previewState.kind === "image") return;
-      const cacheKey = nodeIdFromUrl;
-      if (imageCache.current[cacheKey]) {
-        setPreviewState({ kind: "image", url: imageCache.current[cacheKey] });
+    if (!activeNodeId) {
+      setPreviewState({ kind: "placeholder" });
+      return;
+    }
+    if (isComponentSet && hasVariants) {
+      const propSelection: Record<string, string> = {};
+      for (const [k, v] of Object.entries(selected)) {
+        const propType = block.componentProps?.find(p => p.name === k)?.type;
+        if (propType === "VARIANT" || propType === "BOOLEAN") propSelection[k] = v;
+      }
+      if (!findMatchingVariant(block.variantSpecs ?? [], propSelection)) {
+        setPreviewState({ kind: "no-match" });
         return;
       }
-      setPreviewState({ kind: "loading" });
-      apiFetchVariantImage(fileKey, nodeIdFromUrl)
-        .then(({ url }) => {
-          if (url) { imageCache.current[cacheKey] = url; setPreviewState({ kind: "image", url }); }
-          else setPreviewState({ kind: "error", msg: "Image not available" });
-        })
-        .catch(err => setPreviewState(toPreviewState(err)));
-      return;
     }
-
-    // COMPONENT_SET variant switching
-    const propSelection: Record<string, string> = {};
-    for (const [k, v] of Object.entries(selected)) {
-      const propType = block.componentProps?.find(p => p.name === k)?.type;
-      if (propType === "VARIANT" || propType === "BOOLEAN") propSelection[k] = v;
-    }
-    const variant = findMatchingVariant(block.variantSpecs ?? [], propSelection);
-    if (!variant) { setPreviewState({ kind: "no-match" }); return; }
-
-    if (imageCache.current[variant.nodeId]) {
-      setPreviewState({ kind: "image", url: imageCache.current[variant.nodeId] });
-      return;
-    }
+    let cancel = false;
     setPreviewState({ kind: "loading" });
-    apiFetchVariantImage(fileKey, variant.nodeId)
-      .then(({ url }) => {
-        if (url) { imageCache.current[variant.nodeId] = url; setPreviewState({ kind: "image", url }); }
-        else setPreviewState({ kind: "error", msg: "No image returned for this variant" });
+    loadStoredThumbnailByNode(activeNodeId)
+      .then(url => {
+        if (!cancel) setPreviewState(url ? { kind: "image", url } : { kind: "placeholder" });
       })
-      .catch(err => setPreviewState(toPreviewState(err)));
-  }, [selected, block.variantSpecs, block.componentProps, fileKey, isComponentSet, hasVariants, nodeIdFromUrl]);
-
-  // Fetch SVG in the background when text props exist — enables live text edits
-  useEffect(() => {
-    if (!textProps.length || !fileKey || !activeNodeId) return;
-    if (currentSvgNodeId === activeNodeId) return; // already loaded for this node
-
-    if (svgCache.current[activeNodeId] !== undefined) {
-      setBaseSvg(svgCache.current[activeNodeId]);
-      setCurrentSvgNodeId(activeNodeId);
-      return;
-    }
-
-    apiFetchVariantImage(fileKey, activeNodeId, "svg")
-      .then(({ svg }) => {
-        svgCache.current[activeNodeId] = svg;
-        setBaseSvg(svg);
-        setCurrentSvgNodeId(activeNodeId);
-      })
-      .catch(() => { svgCache.current[activeNodeId] = null; });
-  }, [activeNodeId, textProps.length, fileKey, currentSvgNodeId]);
+      .catch(() => {
+        if (!cancel) setPreviewState({ kind: "placeholder" });
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [activeNodeId, selected, block.variantSpecs, block.componentProps, isComponentSet, hasVariants]);
 
   function setProp(name: string, value: string) {
     setSelected(prev => ({ ...prev, [name]: value }));
@@ -514,15 +415,17 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
             <div className="flex flex-col items-center gap-3">
               <Spinner size={24} />
               <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "rgba(0,0,0,0.35)" }}>
-                Rendering…
+                Loading preview…
               </span>
             </div>
           )}
 
-          {previewState.kind === "no-token" && (
-            <div className="flex flex-col items-center gap-3 px-8 text-center">
+          {previewState.kind === "placeholder" && (
+            <div className="flex flex-col items-center gap-2 px-8 text-center">
               <div style={{ opacity: 0.4 }}><FigmaIcon size={24} /></div>
-              <NeedsFigmaKey isAdmin={isAdmin} />
+              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "rgba(0,0,0,0.45)", lineHeight: 1.5, margin: 0 }}>
+                No stored preview
+              </p>
             </div>
           )}
 
@@ -534,45 +437,11 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
             </div>
           )}
 
-          {previewState.kind === "error" && (
-            <div className="flex flex-col items-center gap-2 px-8 text-center">
-              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "#991B1B", lineHeight: 1.5, margin: 0 }}>
-                {previewState.msg ?? "Could not render this variant."}
-              </p>
-              <button
-                onClick={() => setPreviewState({ kind: "loading" })}
-                style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--primary)", background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline" }}
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
           {previewState.kind === "image" && (
-            // When SVG is available, render it inline so text replacements take effect.
-            // Fall back to <img> when SVG is unavailable (CORS issue, non-text component, etc.)
-            displaySvg ? (
-              <div
-                dangerouslySetInnerHTML={{ __html: displaySvg }}
-                style={{
-                  maxWidth: "90%",
-                  maxHeight: "340px",
-                  width: "100%",
-                  filter: "drop-shadow(0 4px 20px rgba(0,0,0,0.14))",
-                  lineHeight: 0, // prevent extra spacing around inline SVG
-                }}
-              />
-            ) : (
               <img
                 src={previewState.url}
                 alt={block.nodeName || "Component preview"}
-                onError={() => {
-                  const url = previewState.url;
-                  for (const [k, v] of Object.entries(imageCache.current)) {
-                    if (v === url) delete imageCache.current[k];
-                  }
-                  setPreviewState({ kind: "loading" });
-                }}
+                onError={() => setPreviewState({ kind: "placeholder" })}
                 style={{
                   maxWidth: "90%",
                   maxHeight: "340px",
@@ -580,7 +449,6 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
                   filter: "drop-shadow(0 4px 20px rgba(0,0,0,0.14))",
                 }}
               />
-            )
           )}
         </div>
 
@@ -1030,10 +898,13 @@ function AiDocSection({ block }: { block: FigmaBlock }) {
 
 function FigmaEmbedBlock({ block }: { block: FigmaBlock }) {
   const { updateFigmaBlock } = useEditMode();
+  const { canEdit } = useAuth();
   const fetchedRef = useRef(false);
 
-  // Auto-fetch component data on mount if needed
+  // Editors can refresh metadata for a block that was never saved. Visitors
+  // only see what is already stored.
   useEffect(() => {
+    if (!canEdit) return;
     if (fetchedRef.current) return;
     // Re-fetch if saved variantSpecs have empty props (stale data from old extraction logic)
     const hasStaleSpecs =
@@ -1074,7 +945,7 @@ function FigmaEmbedBlock({ block }: { block: FigmaBlock }) {
           ? { fetchState: "no-token" }
           : { fetchState: "error", fetchError: message });
       });
-  }, [block.id]);
+  }, [block.id, canEdit]);
 
   const isPlayground =
     block.fetchState === "done" &&

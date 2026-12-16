@@ -1,10 +1,9 @@
 project_id = "ds-documentation-site"
 
 [functions.figma-proxy]
-# Anonymous doc readers need component previews, so this function does its own
-# authorization: unauthenticated callers may only request Figma files that are
-# already referenced by a saved page. See functions/figma-proxy/index.ts.
-verify_jwt = false
+# Editors and admins only. The function also checks the caller's role.
+# Public pages render stored thumbnails and do not call this function.
+verify_jwt = true
 
 [functions.ai-generate]
 verify_jwt = true
