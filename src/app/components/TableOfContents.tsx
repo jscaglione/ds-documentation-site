@@ -159,9 +159,9 @@ export function TableOfContents() {
                       }}
                       onMouseEnter={e => {
                         const el = e.currentTarget as HTMLElement;
-                        el.style.background = "#FEE2E2";
-                        el.style.borderColor = "#D4183D";
-                        el.style.color = "#D4183D";
+                        el.style.background = "var(--danger-muted)";
+                        el.style.borderColor = "var(--destructive)";
+                        el.style.color = "var(--destructive)";
                       }}
                       onMouseLeave={e => {
                         const el = e.currentTarget as HTMLElement;

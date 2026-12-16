@@ -13,34 +13,34 @@ const SEMANTIC_COLORS: { group: string; swatches: ColorSwatch[] }[] = [
   {
     group: "Base",
     swatches: [
-      { name: "Background", token: "--background", value: "#F7F7F9", textDark: true },
-      { name: "Foreground", token: "--foreground", value: "#0E0F16" },
-      { name: "Card", token: "--card", value: "#FFFFFF", textDark: true },
-      { name: "Border", token: "--border", value: "rgba(14,15,22,0.08)", textDark: true },
+      { name: "Background", token: "--background", value: "var(--background)", textDark: true },
+      { name: "Foreground", token: "--foreground", value: "var(--foreground)" },
+      { name: "Card", token: "--card", value: "var(--card)", textDark: true },
+      { name: "Border", token: "--border", value: "var(--border)", textDark: true },
     ],
   },
   {
     group: "Interactive",
     swatches: [
-      { name: "Primary", token: "--primary", value: "#2B3FE7" },
-      { name: "Primary FG", token: "--primary-foreground", value: "#FFFFFF", textDark: true },
-      { name: "Secondary", token: "--secondary", value: "#EFF0F5", textDark: true },
-      { name: "Secondary FG", token: "--secondary-foreground", value: "#0E0F16", textDark: true },
+      { name: "Primary", token: "--primary", value: "var(--primary)" },
+      { name: "Primary FG", token: "--primary-foreground", value: "var(--primary-foreground)", textDark: true },
+      { name: "Secondary", token: "--secondary", value: "var(--secondary)", textDark: true },
+      { name: "Secondary FG", token: "--secondary-foreground", value: "var(--secondary-foreground)", textDark: true },
     ],
   },
   {
     group: "Neutral",
     swatches: [
-      { name: "Muted", token: "--muted", value: "#EAEBF1", textDark: true },
-      { name: "Muted FG", token: "--muted-foreground", value: "#636474" },
-      { name: "Accent", token: "--accent", value: "#2B3FE7" },
-      { name: "Accent FG", token: "--accent-foreground", value: "#FFFFFF" },
+      { name: "Muted", token: "--muted", value: "var(--muted)", textDark: true },
+      { name: "Muted FG", token: "--muted-foreground", value: "var(--muted-foreground)" },
+      { name: "Accent", token: "--accent", value: "var(--accent)" },
+      { name: "Accent FG", token: "--accent-foreground", value: "var(--accent-foreground)" },
     ],
   },
   {
     group: "Status",
     swatches: [
-      { name: "Destructive", token: "--destructive", value: "#D4183D" },
+      { name: "Destructive", token: "--destructive", value: "var(--destructive)" },
       { name: "Success", token: "—", value: "#0EA875" },
       { name: "Warning", token: "—", value: "#F59E0B", textDark: true },
       { name: "Info", token: "—", value: "#3B82F6" },

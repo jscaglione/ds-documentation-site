@@ -1,81 +1,246 @@
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is(.dark *, [data-theme="dark"] *));
 
-:root {
-  --font-size: 16px;
-  --background: #F7F7F9;
-  --foreground: #0E0F16;
-  --card: #FFFFFF;
-  --card-foreground: #0E0F16;
-  --popover: #FFFFFF;
-  --popover-foreground: #0E0F16;
-  --primary: #2B3FE7;
-  --primary-foreground: #FFFFFF;
-  --secondary: #EFF0F5;
-  --secondary-foreground: #0E0F16;
-  --muted: #EAEBF1;
-  --muted-foreground: #636474;
-  --accent: #2B3FE7;
-  --accent-foreground: #FFFFFF;
-  --destructive: #D4183D;
-  --destructive-foreground: #FFFFFF;
-  --border: rgba(14, 15, 22, 0.08);
-  --input: transparent;
-  --input-background: #F0F0F4;
-  --switch-background: #C8C9D4;
-  --font-weight-medium: 500;
-  --font-weight-normal: 400;
-  --ring: #2B3FE7;
-  --chart-1: #2B3FE7;
-  --chart-2: #0EA875;
-  --chart-3: #F59E0B;
-  --chart-4: #EC4899;
-  --chart-5: #8B5CF6;
-  --radius: 0.25rem;
-  --sidebar: #F2F2F6;
-  --sidebar-foreground: #0E0F16;
-  --sidebar-primary: #2B3FE7;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #E6E7EF;
-  --sidebar-accent-foreground: #0E0F16;
-  --sidebar-border: rgba(14, 15, 22, 0.07);
-  --sidebar-ring: #2B3FE7;
+/*
+  Theme layers
+
+  1. Primitives (--ds-color-*-light and --ds-color-*-dark) are the raw palette.
+  2. Semantic tokens (--background, --foreground, --primary, and the rest) are
+     what components use. light-dark() picks a primitive from the used color-scheme.
+  3. color-scheme stays "light dark" unless data-theme or <meta name="color-scheme">
+     pins light or dark. data-theme="system", or no attribute, follows the OS.
+
+  These variables sit in @layer theme, so a later custom theme can override them
+  from an unlayered stylesheet (it wins even when it is linked first). An in-app
+  editor can inject <style id="ds-custom-theme"> with the same overrides, and can
+  set data-theme="custom" when the theme is not a light/dark pair. Components
+  should keep reading semantic tokens, not primitives. Custom themes are not
+  built yet.
+*/
+
+@layer theme {
+  :root {
+    --font-size: 16px;
+    --font-weight-medium: 500;
+    --font-weight-normal: 400;
+    --radius: 0.25rem;
+
+    --ds-color-background-light: #F7F7F9;
+    --ds-color-background-dark: #12131A;
+    --ds-color-foreground-light: #0E0F16;
+    --ds-color-foreground-dark: #F4F5F8;
+    --ds-color-card-light: #FFFFFF;
+    --ds-color-card-dark: #1C1D27;
+    --ds-color-popover-light: #FFFFFF;
+    --ds-color-popover-dark: #242532;
+    --ds-color-muted-light: #EAEBF1;
+    --ds-color-muted-dark: #2C2E3C;
+    --ds-color-secondary-light: #EFF0F5;
+    --ds-color-secondary-dark: #2C2E3C;
+    --ds-color-sidebar-light: #F2F2F6;
+    --ds-color-sidebar-dark: #181924;
+    --ds-color-input-background-light: #F0F0F4;
+    --ds-color-input-background-dark: #222433;
+    --ds-color-sidebar-accent-light: #E6E7EF;
+    --ds-color-sidebar-accent-dark: #2C2E3C;
+    --ds-color-secondary-hover-light: #E2E3EA;
+    --ds-color-secondary-hover-dark: #363848;
+
+    --ds-color-muted-foreground-light: #636474;
+    --ds-color-muted-foreground-dark: #B4B6C6;
+    --ds-color-primary-light: #2B3FE7;
+    --ds-color-primary-dark: #8E9BFF;
+    --ds-color-primary-foreground-light: #FFFFFF;
+    --ds-color-primary-foreground-dark: #12131A;
+    --ds-color-primary-hover-light: #2034CC;
+    --ds-color-primary-hover-dark: #A8B0FF;
+    --ds-color-destructive-light: #CC1638;
+    --ds-color-destructive-dark: #FF8B9A;
+    --ds-color-destructive-foreground-light: #FFFFFF;
+    --ds-color-destructive-foreground-dark: #12131A;
+    --ds-color-destructive-hover-light: #B01433;
+    --ds-color-destructive-hover-dark: #FF9AAB;
+    --ds-color-border-light: #81828B;
+    --ds-color-border-dark: #787A88;
+    --ds-color-ring-light: #2B3FE7;
+    --ds-color-ring-dark: #8E9BFF;
+    --ds-color-switch-background-light: #81828B;
+    --ds-color-switch-background-dark: #787A88;
+    --ds-color-scrollbar-thumb-light: #5C5E6E;
+    --ds-color-scrollbar-thumb-dark: #9A9CB0;
+    --ds-color-scrollbar-track-light: #E4E5EC;
+    --ds-color-scrollbar-track-dark: #1C1D27;
+    --ds-color-sidebar-border-light: #81828B;
+    --ds-color-sidebar-border-dark: #787A88;
+
+    --ds-color-chart-1-light: #2B3FE7;
+    --ds-color-chart-1-dark: #8E9BFF;
+    --ds-color-chart-2-light: #0B8A62;
+    --ds-color-chart-2-dark: #3DDC97;
+    --ds-color-chart-3-light: #B45309;
+    --ds-color-chart-3-dark: #FCD34D;
+    --ds-color-chart-4-light: #EC4899;
+    --ds-color-chart-4-dark: #F472B6;
+    --ds-color-chart-5-light: #8B5CF6;
+    --ds-color-chart-5-dark: #C4B5FD;
+
+    --ds-color-success-foreground-light: #166534;
+    --ds-color-success-foreground-dark: #BBF7D0;
+    --ds-color-success-muted-light: #E8F5EE;
+    --ds-color-success-muted-dark: #052E16;
+    --ds-color-warning-foreground-light: #92400E;
+    --ds-color-warning-foreground-dark: #FDE68A;
+    --ds-color-warning-muted-light: #FEF3C7;
+    --ds-color-warning-muted-dark: #451A03;
+    --ds-color-danger-foreground-light: #991B1B;
+    --ds-color-danger-foreground-dark: #FECACA;
+    --ds-color-danger-muted-light: #FEF2F2;
+    --ds-color-danger-muted-dark: #450A0A;
+    --ds-color-info-foreground-light: #1D4ED8;
+    --ds-color-info-foreground-dark: #DBEAFE;
+    --ds-color-info-muted-light: #EFF3FF;
+    --ds-color-info-muted-dark: #1E3A8A;
+    --ds-color-highlight-foreground-light: #6B21A8;
+    --ds-color-highlight-foreground-dark: #E9D5FF;
+    --ds-color-highlight-muted-light: #F5F0FF;
+    --ds-color-highlight-muted-dark: #3B0764;
+
+    /* Code blocks stay dark in both schemes. Override these for a custom theme. */
+    --code-background: #12131A;
+    --code-foreground: #E6E8F0;
+    --code-muted: #A8AEC2;
+    --code-border: #6A6E84;
+    --code-success: #3DDC97;
+
+    --background: light-dark(var(--ds-color-background-light), var(--ds-color-background-dark));
+    --foreground: light-dark(var(--ds-color-foreground-light), var(--ds-color-foreground-dark));
+    --card: light-dark(var(--ds-color-card-light), var(--ds-color-card-dark));
+    --card-foreground: light-dark(var(--ds-color-foreground-light), var(--ds-color-foreground-dark));
+    --popover: light-dark(var(--ds-color-popover-light), var(--ds-color-popover-dark));
+    --popover-foreground: light-dark(var(--ds-color-foreground-light), var(--ds-color-foreground-dark));
+    --primary: light-dark(var(--ds-color-primary-light), var(--ds-color-primary-dark));
+    --primary-foreground: light-dark(var(--ds-color-primary-foreground-light), var(--ds-color-primary-foreground-dark));
+    --primary-hover: light-dark(var(--ds-color-primary-hover-light), var(--ds-color-primary-hover-dark));
+    --secondary: light-dark(var(--ds-color-secondary-light), var(--ds-color-secondary-dark));
+    --secondary-foreground: light-dark(var(--ds-color-foreground-light), var(--ds-color-foreground-dark));
+    --secondary-hover: light-dark(var(--ds-color-secondary-hover-light), var(--ds-color-secondary-hover-dark));
+    --muted: light-dark(var(--ds-color-muted-light), var(--ds-color-muted-dark));
+    --muted-foreground: light-dark(var(--ds-color-muted-foreground-light), var(--ds-color-muted-foreground-dark));
+    --accent: light-dark(var(--ds-color-primary-light), var(--ds-color-primary-dark));
+    --accent-foreground: light-dark(var(--ds-color-primary-foreground-light), var(--ds-color-primary-foreground-dark));
+    --destructive: light-dark(var(--ds-color-destructive-light), var(--ds-color-destructive-dark));
+    --destructive-foreground: light-dark(var(--ds-color-destructive-foreground-light), var(--ds-color-destructive-foreground-dark));
+    --destructive-hover: light-dark(var(--ds-color-destructive-hover-light), var(--ds-color-destructive-hover-dark));
+    --border: light-dark(var(--ds-color-border-light), var(--ds-color-border-dark));
+    --input: light-dark(var(--ds-color-border-light), var(--ds-color-border-dark));
+    --input-background: light-dark(var(--ds-color-input-background-light), var(--ds-color-input-background-dark));
+    --switch-background: light-dark(var(--ds-color-switch-background-light), var(--ds-color-switch-background-dark));
+    --ring: light-dark(var(--ds-color-ring-light), var(--ds-color-ring-dark));
+    --chart-1: light-dark(var(--ds-color-chart-1-light), var(--ds-color-chart-1-dark));
+    --chart-2: light-dark(var(--ds-color-chart-2-light), var(--ds-color-chart-2-dark));
+    --chart-3: light-dark(var(--ds-color-chart-3-light), var(--ds-color-chart-3-dark));
+    --chart-4: light-dark(var(--ds-color-chart-4-light), var(--ds-color-chart-4-dark));
+    --chart-5: light-dark(var(--ds-color-chart-5-light), var(--ds-color-chart-5-dark));
+    --sidebar: light-dark(var(--ds-color-sidebar-light), var(--ds-color-sidebar-dark));
+    --sidebar-foreground: light-dark(var(--ds-color-foreground-light), var(--ds-color-foreground-dark));
+    --sidebar-primary: light-dark(var(--ds-color-primary-light), var(--ds-color-primary-dark));
+    --sidebar-primary-foreground: light-dark(var(--ds-color-primary-foreground-light), var(--ds-color-primary-foreground-dark));
+    --sidebar-accent: light-dark(var(--ds-color-sidebar-accent-light), var(--ds-color-sidebar-accent-dark));
+    --sidebar-accent-foreground: light-dark(var(--ds-color-foreground-light), var(--ds-color-foreground-dark));
+    --sidebar-border: light-dark(var(--ds-color-sidebar-border-light), var(--ds-color-sidebar-border-dark));
+    --sidebar-ring: light-dark(var(--ds-color-ring-light), var(--ds-color-ring-dark));
+    --scrollbar-thumb: light-dark(var(--ds-color-scrollbar-thumb-light), var(--ds-color-scrollbar-thumb-dark));
+    --scrollbar-track: light-dark(var(--ds-color-scrollbar-track-light), var(--ds-color-scrollbar-track-dark));
+    --success: light-dark(var(--ds-color-success-foreground-light), var(--ds-color-success-foreground-dark));
+    --success-foreground: light-dark(var(--ds-color-success-foreground-light), var(--ds-color-success-foreground-dark));
+    --success-muted: light-dark(var(--ds-color-success-muted-light), var(--ds-color-success-muted-dark));
+    --warning: light-dark(var(--ds-color-warning-foreground-light), var(--ds-color-warning-foreground-dark));
+    --warning-foreground: light-dark(var(--ds-color-warning-foreground-light), var(--ds-color-warning-foreground-dark));
+    --warning-muted: light-dark(var(--ds-color-warning-muted-light), var(--ds-color-warning-muted-dark));
+    --danger: light-dark(var(--ds-color-danger-foreground-light), var(--ds-color-danger-foreground-dark));
+    --danger-foreground: light-dark(var(--ds-color-danger-foreground-light), var(--ds-color-danger-foreground-dark));
+    --danger-muted: light-dark(var(--ds-color-danger-muted-light), var(--ds-color-danger-muted-dark));
+    --info: light-dark(var(--ds-color-info-foreground-light), var(--ds-color-info-foreground-dark));
+    --info-foreground: light-dark(var(--ds-color-info-foreground-light), var(--ds-color-info-foreground-dark));
+    --info-muted: light-dark(var(--ds-color-info-muted-light), var(--ds-color-info-muted-dark));
+    --highlight: light-dark(var(--ds-color-highlight-foreground-light), var(--ds-color-highlight-foreground-dark));
+    --highlight-foreground: light-dark(var(--ds-color-highlight-foreground-light), var(--ds-color-highlight-foreground-dark));
+    --highlight-muted: light-dark(var(--ds-color-highlight-muted-light), var(--ds-color-highlight-muted-dark));
+
+    color-scheme: light dark;
+    accent-color: light-dark(var(--ds-color-primary-light), var(--ds-color-primary-dark));
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  :root[data-theme="system"] {
+    color-scheme: light dark;
+  }
+
+  /* The meta tag is only a hint. Author CSS has to follow it or the toggle is a no-op. */
+  :root:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  /* Documented class hook. color-scheme inherits, so light-dark() follows inside the subtree. */
+  .dark {
+    color-scheme: dark;
+  }
+
+  .light {
+    color-scheme: light;
+  }
+
+  ::selection {
+    background: light-dark(var(--ds-color-primary-light), var(--ds-color-primary-dark));
+    color: light-dark(var(--ds-color-primary-foreground-light), var(--ds-color-primary-foreground-dark));
+  }
 }
 
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.396 0.141 25.723);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
-  --font-weight-medium: 500;
-  --font-weight-normal: 400;
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(0.269 0 0);
-  --sidebar-ring: oklch(0.439 0 0);
+@media (forced-colors: active) {
+  :root {
+    --background: Canvas;
+    --foreground: CanvasText;
+    --card: Canvas;
+    --card-foreground: CanvasText;
+    --popover: Canvas;
+    --popover-foreground: CanvasText;
+    --primary: LinkText;
+    --primary-foreground: Canvas;
+    --primary-hover: LinkText;
+    --secondary: Canvas;
+    --secondary-foreground: CanvasText;
+    --secondary-hover: Canvas;
+    --muted: Canvas;
+    --muted-foreground: CanvasText;
+    --accent: LinkText;
+    --accent-foreground: Canvas;
+    --destructive: LinkText;
+    --destructive-foreground: Canvas;
+    --destructive-hover: LinkText;
+    --border: CanvasText;
+    --input: CanvasText;
+    --ring: Highlight;
+    --sidebar: Canvas;
+    --sidebar-foreground: CanvasText;
+    --sidebar-border: CanvasText;
+    --sidebar-accent: Canvas;
+    --sidebar-accent-foreground: CanvasText;
+    --code-background: Canvas;
+    --code-foreground: CanvasText;
+    --code-muted: CanvasText;
+    --code-border: CanvasText;
+  }
 }
 
 @theme inline {
@@ -134,13 +299,13 @@
     @apply bg-background text-foreground;
   }
 
-  /**
-  * Default typography styles for HTML elements (h1-h4, p, label, button, input).
-  * These are in @layer base, so Tailwind utility classes (like text-sm, text-lg) automatically override them.
-  */
-
   html {
     font-size: var(--font-size);
+  }
+
+  :where(a, button, input, textarea, select, summary):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 
   h1 {
@@ -184,4 +349,83 @@
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
   }
+}
+
+.ds-theme-choice {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.ds-theme-choice legend {
+  font-family: var(--font-sans);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  padding: 0;
+  margin: 0 0 8px;
+}
+
+.ds-theme-options {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--muted);
+  border-radius: calc(var(--radius) + 2px);
+}
+
+.ds-theme-options label {
+  position: relative;
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 36px;
+  min-width: 0;
+  padding: 4px 2px;
+  border-radius: var(--radius);
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.ds-theme-options label:has(:checked) {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+
+.ds-theme-options input {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ds-theme-options label:has(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.ds-theme-now {
+  font-size: 0.625rem;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: capitalize;
+  color: var(--muted-foreground);
 }

@@ -44,11 +44,11 @@ export function Button({
   };
 
   const variants: Record<ButtonVariant, CSSProperties> = {
-    default: { background: "var(--primary)", color: "#fff" },
+    default: { background: "var(--primary)", color: "var(--primary-foreground)" },
     secondary: { background: "var(--secondary)", color: "var(--foreground)" },
     outline: { background: "transparent", color: "var(--foreground)", border: "1px solid var(--border)" },
     ghost: { background: "transparent", color: "var(--foreground)" },
-    destructive: { background: "#D4183D", color: "#fff" },
+    destructive: { background: "var(--destructive)", color: "var(--destructive-foreground)" },
   };
 
   return (
@@ -62,11 +62,11 @@ export function Button({
       onMouseEnter={e => {
         if (inactive) return;
         const el = e.currentTarget;
-        if (variant === "default") el.style.background = "#2034CC";
-        if (variant === "secondary") el.style.background = "#E2E3EA";
+        if (variant === "default") el.style.background = "var(--primary-hover)";
+        if (variant === "secondary") el.style.background = "var(--secondary-hover)";
         if (variant === "outline") el.style.background = "var(--muted)";
         if (variant === "ghost") el.style.background = "var(--muted)";
-        if (variant === "destructive") el.style.background = "#B01433";
+        if (variant === "destructive") el.style.background = "var(--destructive-hover)";
       }}
       onMouseLeave={e => {
         if (inactive) return;

@@ -66,10 +66,10 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
           style={{ background: "var(--primary)", borderRadius: "var(--radius)" }}
         >
           <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <rect x="2" y="2" width="5" height="5" fill="white" />
-            <rect x="9" y="2" width="5" height="5" fill="white" fillOpacity="0.5" />
-            <rect x="2" y="9" width="5" height="5" fill="white" fillOpacity="0.5" />
-            <rect x="9" y="9" width="5" height="5" fill="white" />
+            <rect x="2" y="2" width="5" height="5" fill="var(--primary-foreground)" />
+            <rect x="9" y="2" width="5" height="5" fill="var(--primary-foreground)" fillOpacity="0.7" />
+            <rect x="2" y="9" width="5" height="5" fill="var(--primary-foreground)" fillOpacity="0.7" />
+            <rect x="9" y="9" width="5" height="5" fill="var(--primary-foreground)" />
           </svg>
         </div>
         <span style={{ fontFamily: "var(--font-sans)", fontWeight: 600, fontSize: "0.9375rem", letterSpacing: "-0.01em" }}>

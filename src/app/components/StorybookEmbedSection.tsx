@@ -77,7 +77,7 @@ function StorybookFrame({ block, origin, pending = false }: { block: StorybookBl
           <button
             onClick={() => removeStorybookBlock(block.id)}
             style={{ width: "22px", height: "22px", display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid var(--border)", borderRadius: "var(--radius)", cursor: "pointer", color: "var(--muted-foreground)", flexShrink: 0, transition: "all 0.1s" }}
-            onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "#FEE2E2"; el.style.borderColor = "#D4183D"; el.style.color = "#D4183D"; }}
+            onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "var(--danger-muted)"; el.style.borderColor = "var(--destructive)"; el.style.color = "var(--destructive)"; }}
             onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "none"; el.style.borderColor = "var(--border)"; el.style.color = "var(--muted-foreground)"; }}
           >
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -209,14 +209,14 @@ function StorybookImportBar({ pageId }: { pageId: string }) {
         />
         <button
           onClick={() => doImport()}
-          style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "#fff", background: url ? "var(--primary)" : "var(--muted-foreground)", border: "none", borderRadius: "var(--radius)", padding: "5px 14px", cursor: url ? "pointer" : "default", whiteSpace: "nowrap", flexShrink: 0, transition: "background 0.15s" }}
-          onMouseEnter={e => { if (url) (e.currentTarget as HTMLElement).style.background = "#2034CC"; }}
+          style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "var(--primary-foreground)", background: url ? "var(--primary)" : "var(--muted-foreground)", border: "none", borderRadius: "var(--radius)", padding: "5px 14px", cursor: url ? "pointer" : "default", whiteSpace: "nowrap", flexShrink: 0, transition: "background 0.15s" }}
+          onMouseEnter={e => { if (url) (e.currentTarget as HTMLElement).style.background = "var(--primary-hover)"; }}
           onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = url ? "var(--primary)" : "var(--muted-foreground)"; }}
         >
           Embed
         </button>
       </div>
-      {error && <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "#D4183D", margin: "6px 0 0" }}>{error}</p>}
+      {error && <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--destructive)", margin: "6px 0 0" }}>{error}</p>}
       <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", color: "var(--muted-foreground)", margin: "8px 0 0" }}>
         {defaultOrigin
           ? <>Default Storybook: <strong>{defaultOrigin}</strong></>

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useLayoutEffect, CSSProperties, RefObject } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { ChevronDown, Github, LogIn, LogOut, Menu, Settings, X } from "lucide-react";
+import { ThemeControl } from "./ThemeControl";
 import { useSegment } from "../contexts/SegmentContext";
 import { useEditMode } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
@@ -87,9 +88,9 @@ function DeleteButton({ onClick, title }: { onClick: () => void; title: string }
       }}
       onMouseEnter={e => {
         const el = e.currentTarget as HTMLElement;
-        el.style.background = "#FEE2E2";
-        el.style.borderColor = "#D4183D";
-        el.style.color = "#D4183D";
+        el.style.background = "var(--danger-muted)";
+        el.style.borderColor = "var(--destructive)";
+        el.style.color = "var(--destructive)";
       }}
       onMouseLeave={e => {
         const el = e.currentTarget as HTMLElement;
@@ -244,10 +245,10 @@ export function Sidebar({
 
   const showPanel = layout !== "rail" || isOpen;
   const asideClass = layout === "full"
-    ? "fixed bottom-0 left-0 z-40 w-60 overflow-y-auto flex flex-col transition-transform duration-200 md:translate-x-0"
+    ? "fixed bottom-0 left-0 z-40 w-60 overflow-hidden flex flex-col transition-transform duration-200 md:translate-x-0"
     : layout === "rail"
-      ? "fixed bottom-0 left-0 z-40 w-60 overflow-y-auto flex flex-col"
-      : "fixed bottom-0 left-0 z-40 w-[min(18.5rem,calc(100vw-3rem))] overflow-y-auto flex flex-col";
+      ? "fixed bottom-0 left-0 z-40 w-60 overflow-hidden flex flex-col"
+      : "fixed bottom-0 left-0 z-40 w-[min(18.5rem,calc(100vw-3rem))] overflow-hidden flex flex-col";
 
   return (
     <>
@@ -428,8 +429,8 @@ export function Sidebar({
                 fontWeight: 700,
                 textTransform: "uppercase",
                 letterSpacing: "0.06em",
-                color: "#92400E",
-                background: "#FEF3C7",
+                color: "var(--warning-foreground)",
+                background: "var(--warning-muted)",
                 padding: "1px 5px",
                 borderRadius: "2px",
               }}
@@ -482,7 +483,7 @@ export function Sidebar({
           </div>
         </div>
 
-        <nav className="flex-1 py-4 px-2">
+        <nav className="flex-1 min-h-0 overflow-y-auto py-4 px-2">
           {activeSegment.nav.map((section) => {
             const isOpen = !collapsed[section.title];
             const sectionKey = `${activeSegment.id}:${section.title}`;
@@ -822,8 +823,9 @@ export function Sidebar({
         </nav>
 
         {/* Footer */}
-        <div className="px-4 py-3 border-t" style={{ borderColor: "var(--sidebar-border)" }}>
-          <div style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", color: "var(--muted-foreground)" }}>
+        <div className="shrink-0 px-3 py-3 border-t" style={{ borderColor: "var(--sidebar-border)" }}>
+          <ThemeControl />
+          <div style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", color: "var(--muted-foreground)", marginTop: "10px" }}>
             Design System v2.6.0
           </div>
           <div style={{ fontFamily: "var(--font-sans)", fontSize: "0.625rem", color: "var(--muted-foreground)", marginTop: "2px" }}>
