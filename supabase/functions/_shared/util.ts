@@ -20,15 +20,25 @@ export function corsHeaders(req: Request): Record<string, string> {
   };
 }
 
-export function json(req: Request, body: unknown, status = 200): Response {
+export function json(
+  req: Request,
+  body: unknown,
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders(req), "content-type": "application/json" },
+    headers: { ...corsHeaders(req), "content-type": "application/json", ...extraHeaders },
   });
 }
 
-export function fail(req: Request, message: string, status = 400): Response {
-  return json(req, { error: message }, status);
+export function fail(
+  req: Request,
+  message: string,
+  status = 400,
+  extraHeaders?: Record<string, string>,
+): Response {
+  return json(req, { error: message }, status, extraHeaders);
 }
 
 /** Service-role client — bypasses RLS. Only ever used inside Edge Functions. */
@@ -77,9 +87,4 @@ export async function getSecret(service: string): Promise<string> {
     .eq("service", service)
     .single();
   return data?.secret ?? "";
-}
-
-/** Figma file key out of a figma.com URL, or null. */
-export function figmaFileKey(url: string): string | null {
-  return url.match(/figma\.com\/(?:design|file|proto|board)\/([^/?#]+)/)?.[1] ?? null;
 }

@@ -2,6 +2,32 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.7.0",
+    date: "Dec 15, 2026",
+    tag: "minor",
+    summary: "Figma import, in progress: discover a file, save drafts, and publish them.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Settings: Test token checks the saved Figma personal access token and shows the Figma handle and email, or the error.",
+          "Imported components have their own page at /components/:slug. Visitors see it after it is published. Editors can open a draft, which is marked Draft.",
+          "When an imported name is already used, the new page is titled Button 2 (slug button-2), then Button 3, and does not replace the existing page.",
+          "Editors can discover components and styles from a Figma URL, import them as drafts, and store thumbnails. A rate limit stops the import so it can be continued.",
+          "Imported prose can be edited on the page. Props, variants, and images stay tied to Figma and are not replaced when the text is saved.",
+          "Editors can publish one imported page, or select drafts at /components/drafts and publish them together.",
+        ],
+      },
+      {
+        type: "changed",
+        items: [
+          "Figma rate limits now come back as 429 with Retry-After, and the request is not retried automatically.",
+          "Figma 403 and 404 responses include a short explanation (token or file access, or file/node not found).",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.6.0",
     date: "Dec 15, 2026",
     tag: "minor",

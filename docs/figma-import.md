@@ -1,0 +1,47 @@
+# Figma import
+
+Import Figma components, and later design tokens, as documentation pages. The admin pastes a Figma URL, reviews what was found, and publishes the pages they want.
+
+Work lands on the long-lived branch `feature/figma-import`. Pull requests in the series target that branch, not `main`. This document is the plan those PRs follow.
+
+## Product decisions
+
+### Rate limits may be low
+
+There is no design-system or Figma plan yet, so the token may sit on a low rate limit. Cache file JSON and make as few Figma calls as possible. The proxy does not retry a 429. It returns status 429 and copies `Retry-After` so the client can show the wait instead of hammering the API.
+
+### Imported docs stay editable
+
+Imported pages are normal editable docs. A re-sync must never silently overwrite edits. Show a diff and let an admin accept it.
+
+### Drafts, then publish
+
+Imports start as drafts. An admin can publish one component, or bulk-publish the drafts they select.
+
+### Name collisions create a new page
+
+When an imported component's name matches an existing page or component, create a new page with a number suffix: `Button 2`, `Button 3`, slug `button-2`. Never merge the import into the existing page.
+
+### Design tokens
+
+Import design tokens. Use the Figma Variables API where it is available (Enterprise only). Otherwise fall back to published and local styles in the file JSON.
+
+## Shared parser
+
+The URL parser accepts `figma.com` `/file/`, `/design/`, `/proto/`, and `/board/` links, including branch links (`/branch/:branchKey`). The file key sent to the REST API is the branch key when the URL is a branch. Node ids accept `1-2`, `1:2`, and percent-encoded forms, and come back as `1:2`.
+
+The docs UI imports `src/app/lib/figma/parseFigmaUrl.ts`. Edge Function deploys only bundle `supabase/functions`, so `figma-proxy` imports an identical copy at `supabase/functions/_shared/parseFigmaUrl.ts` (and `figmaApiError.ts` beside it). Keep those copies the same.
+
+## Planned pull requests
+
+1. **Foundations** (this change). Vitest, the shared URL parser, 429/403/404 handling in `figma-proxy`, and a Test token button on `/admin`. No import UI yet.
+2. **Schema and storage.** Migration `supabase/migrations/20261216000000_figma_import.sql`: `figma_sources`, `doc_components`, `doc_component_assets`, `figma_import_runs`, `design_tokens`, and a private `figma-assets` bucket. `ImportedComponentPage` is at `/components/:slug`. Numbered titles come from `nextAvailableComponent` in `src/app/lib/figma/componentName.ts` (`Button`, `Button 2`, slug `button-2`). Apply the migration by hand; the app does not push it.
+3. **Discovery and preview UI.** Edge Function `figma-import` (`discover`, `preview`) lists published components, component sets, and color/text/effect styles, then previews draft titles. The Import button stays disabled until the next PR. Deploy `supabase/functions/figma-import/index.ts` together with `_shared/discover.ts`, `_shared/componentName.ts`, `_shared/figmaApiError.ts`, `_shared/parseFigmaUrl.ts`, and `_shared/util.ts`.
+4. **Import, images, draft and publish.** `figma-import` action `import` writes draft `doc_components` and `design_tokens`, stores PNG thumbnails in `figma-assets`, and stops on HTTP 429 with the remaining node ids in `figma_import_runs.resume`. Publish one page, or many at `/components/drafts`. Migration `20261216010000_figma_import_resume.sql` adds that resume column. Apply it by hand.
+5. **Re-sync and diff.** Refresh from Figma and ask the admin before replacing edits.
+6. **Tokens and styles.** Variables API when the file allows it, otherwise styles from the file JSON.
+7. **Cleanup.** Storybook links on imported pages, close the anonymous image-export path in `figma-proxy`, and tighten CORS (it currently defaults to `*`).
+
+## Deploy
+
+Edge Functions are deployed by hand. This series does not deploy them. Test token calls `figma-proxy` with `action: "me"` (`GET https://api.figma.com/v1/me`). That action exists only after `figma-proxy` is redeployed. Until then the button reports that the function is not deployed yet.

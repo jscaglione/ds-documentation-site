@@ -1,0 +1,477 @@
+// Discovery, preview, and import. Editors and admins only.
+// Reads the Figma token on the server. Import writes drafts and thumbnails.
+// A 429 stops the run, stores what finished, and returns the node ids still left.
+
+import {
+  discoverFigmaFile, FigmaRequestError, previewFigmaNodes,
+} from "../_shared/discover.ts";
+import { figmaErrorHeaders } from "../_shared/figmaApiError.ts";
+import {
+  fetchComponentImages, ImportRequestError, mapStylesToTokenDrafts, tokenIdentity,
+} from "../_shared/importPlan.ts";
+import { parseFigmaUrl } from "../_shared/parseFigmaUrl.ts";
+import {
+  adminClient, canEdit, corsHeaders, fail, getCaller, getSecret, json, type Caller,
+} from "../_shared/util.ts";
+
+interface StyleInput {
+  nodeId?: string;
+  name?: string;
+  description?: string;
+  tokenType?: string;
+}
+
+interface Body {
+  action?: "discover" | "preview" | "import";
+  url?: string;
+  nodeIds?: string[];
+  styles?: StyleInput[];
+  reservedDisplayNames?: string[];
+  reservedSlugs?: string[];
+}
+
+interface ReportItem {
+  nodeId: string;
+  name: string;
+  displayName: string;
+  slug: string;
+}
+
+interface ImportReport {
+  runId: string | null;
+  status: "succeeded" | "rate_limited" | "failed";
+  retryAfter: string | null;
+  remainingNodeIds: string[];
+  created: ReportItem[];
+  renamed: ReportItem[];
+  skipped: { nodeId: string; name: string; reason: string }[];
+  failed: { nodeId: string; name: string; error: string }[];
+  tokensCreated: number;
+  tokensSkipped: number;
+  imagesStored: number;
+}
+
+const RESERVED_CAP = 500;
+
+Deno.serve(async req => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(req) });
+  if (req.method !== "POST") return fail(req, "Use POST", 405);
+
+  let body: Body;
+  try {
+    body = await req.json();
+  } catch {
+    return fail(req, "Invalid JSON body");
+  }
+
+  const caller = await getCaller(req);
+  if (!canEdit(caller)) return fail(req, "Only an editor or admin can import from Figma", 403);
+
+  const parsed = body.url ? parseFigmaUrl(body.url) : null;
+  if (!parsed) return fail(req, "Could not parse Figma URL");
+
+  const token = await getSecret("figma");
+  if (!token) return json(req, { error: "no-token" }, 503);
+
+  try {
+    if (body.action === "discover") {
+      return json(req, await discoverFigmaFile(parsed.fileKey, token));
+    }
+
+    if (body.action === "preview") {
+      const nodeIds = stringList(body.nodeIds);
+      if (nodeIds.length > 200) return fail(req, "Select at most 200 components at a time");
+      const taken = await takenNames(req, body);
+      if (taken instanceof Response) return taken;
+      return json(req, { components: await previewFigmaNodes(parsed.fileKey, nodeIds, taken, token) });
+    }
+
+    if (body.action === "import") {
+      return await runImport(req, body, parsed, token, caller);
+    }
+
+    return fail(req, `Unknown action: ${body.action ?? ""}`);
+  } catch (error) {
+    const rate = rateLimitOf(error);
+    if (rate) return fail(req, rate.message, 429, figmaErrorHeaders(rate.retryAfter));
+    if (error instanceof FigmaRequestError || error instanceof ImportRequestError) {
+      return fail(req, error.message, error.status, figmaErrorHeaders(error.retryAfter));
+    }
+    throw error;
+  }
+});
+
+async function runImport(
+  req: Request,
+  body: Body,
+  parsed: { fileKey: string; nodeId: string | null },
+  token: string,
+  caller: Caller,
+): Promise<Response> {
+  const nodeIds = stringList(body.nodeIds);
+  const styles = styleList(body.styles);
+  if (nodeIds.length === 0 && styles.length === 0) return fail(req, "Nothing selected");
+  if (nodeIds.length > 200) return fail(req, "Select at most 200 components at a time");
+
+  const taken = await takenNames(req, body);
+  if (taken instanceof Response) return taken;
+
+  const sourceId = await reuseSource(parsed.fileKey, parsed.nodeId, body.url ?? "", caller?.id ?? null);
+  const runId = await startRun(sourceId, caller?.id ?? null);
+  const report = emptyReport(runId);
+
+  try {
+    const existing = await componentsForSource(sourceId);
+    const haveImage = await thumbnailNodes(existing.map(row => row.id));
+    const existingIds = new Set(existing.map(row => row.figma_node_id));
+    const freshIds = nodeIds.filter(id => !existingIds.has(id));
+    const imageTargets: ImageTarget[] = [];
+
+    for (const row of existing) {
+      if (!nodeIds.includes(row.figma_node_id)) continue;
+      report.skipped.push({
+        nodeId: row.figma_node_id,
+        name: row.display_name,
+        reason: "Already imported. The page was left as it is.",
+      });
+      if (!haveImage.has(`${row.id}:${row.figma_node_id}`)) {
+        imageTargets.push({
+          componentId: row.id,
+          nodeId: row.figma_node_id,
+          width: null,
+          height: null,
+        });
+      }
+    }
+
+    let previews;
+    try {
+      previews = freshIds.length
+        ? await previewFigmaNodes(parsed.fileKey, freshIds, taken, token)
+        : [];
+    } catch (error) {
+      const rate = rateLimitOf(error);
+      if (!rate) throw error;
+      report.status = "rate_limited";
+      report.retryAfter = rate.retryAfter;
+      report.remainingNodeIds = freshIds;
+      await finishRun(runId, report, rate.message);
+      return json(req, report);
+    }
+
+    for (const item of previews) {
+      const { data, error } = await adminClient()
+        .from("doc_components")
+        .insert({
+          slug: item.slug,
+          name: item.name,
+          display_name: item.displayName,
+          status: "draft",
+          figma_source_id: sourceId,
+          figma_node_id: item.nodeId,
+          content: { description: item.description, body: "" },
+          props: item.variantProps,
+          variants: [],
+          created_by: caller?.id ?? null,
+        })
+        .select("id")
+        .single();
+      if (error || !data) {
+        report.failed.push({
+          nodeId: item.nodeId,
+          name: item.name,
+          error: error?.message ?? "Could not save the draft",
+        });
+        continue;
+      }
+      const saved: ReportItem = {
+        nodeId: item.nodeId,
+        name: item.name,
+        displayName: item.displayName,
+        slug: item.slug,
+      };
+      report.created.push(saved);
+      if (item.renamed) report.renamed.push(saved);
+      imageTargets.push({
+        componentId: data.id as string,
+        nodeId: item.nodeId,
+        width: item.width,
+        height: item.height,
+      });
+    }
+
+    const tokenDrafts = mapStylesToTokenDrafts(styles);
+    const existingTokens = await tokenKeys(sourceId);
+    for (const draft of tokenDrafts) {
+      if (existingTokens.has(tokenIdentity(draft))) {
+        report.tokensSkipped += 1;
+        report.skipped.push({
+          nodeId: draft.nodeId,
+          name: draft.collection ? `${draft.collection}/${draft.name}` : draft.name,
+          reason: "A token with this name already exists for this file.",
+        });
+        continue;
+      }
+      const { error } = await adminClient().from("design_tokens").insert({
+        source_id: sourceId,
+        collection: draft.collection,
+        name: draft.name,
+        token_type: draft.tokenType,
+        value: { figmaNodeId: draft.nodeId, description: draft.description },
+        mode: "",
+        status: "draft",
+        created_by: caller?.id ?? null,
+      });
+      if (error) {
+        report.failed.push({ nodeId: draft.nodeId, name: draft.name, error: error.message });
+        continue;
+      }
+      report.tokensCreated += 1;
+      existingTokens.add(tokenIdentity(draft));
+    }
+
+    const images = await fetchComponentImages(
+      parsed.fileKey,
+      imageTargets.map(target => target.nodeId),
+      token,
+    );
+    const byNode = new Map(imageTargets.map(target => [target.nodeId, target]));
+    for (const hit of images.urls) {
+      const target = byNode.get(hit.nodeId);
+      if (!target) continue;
+      const stored = await storeThumbnail(target, hit.url);
+      if (stored) report.imagesStored += 1;
+      else report.failed.push({ nodeId: hit.nodeId, name: hit.nodeId, error: "Could not store the thumbnail" });
+    }
+    for (const nodeId of images.missing) {
+      report.failed.push({ nodeId, name: nodeId, error: "Figma did not return a thumbnail" });
+    }
+
+    if (images.rateLimited) {
+      report.status = "rate_limited";
+      report.retryAfter = images.rateLimited.retryAfter;
+      report.remainingNodeIds = images.rateLimited.remainingNodeIds;
+      await finishRun(runId, report, "Figma rate limit reached before every thumbnail was saved.");
+      return json(req, report);
+    }
+
+    report.status = report.failed.length > 0 && report.created.length === 0 && report.tokensCreated === 0
+      ? "failed"
+      : "succeeded";
+    await finishRun(runId, report, null);
+    return json(req, report);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Import failed";
+    report.status = "failed";
+    await finishRun(runId, report, message);
+    return json(req, report);
+  }
+}
+
+interface ImageTarget {
+  componentId: string;
+  nodeId: string;
+  width: number | null;
+  height: number | null;
+}
+
+async function storeThumbnail(target: ImageTarget, remoteUrl: string): Promise<boolean> {
+  const image = await fetch(remoteUrl);
+  if (!image.ok) return false;
+  const bytes = new Uint8Array(await image.arrayBuffer());
+  const path = `${target.componentId}/${target.nodeId.replace(/:/g, "-")}.png`;
+  const upload = await adminClient().storage.from("figma-assets").upload(path, bytes, {
+    contentType: "image/png",
+    upsert: true,
+  });
+  if (upload.error) return false;
+  const { error } = await adminClient().from("doc_component_assets").insert({
+    component_id: target.componentId,
+    storage_path: path,
+    kind: "thumbnail",
+    width: target.width,
+    height: target.height,
+    figma_node_id: target.nodeId,
+  });
+  return !error || error.code === "23505";
+}
+
+async function reuseSource(
+  fileKey: string,
+  nodeId: string | null,
+  url: string,
+  createdBy: string | null,
+): Promise<string> {
+  let query = adminClient().from("figma_sources").select("id").eq("file_key", fileKey);
+  query = nodeId ? query.eq("node_id", nodeId) : query.is("node_id", null);
+  const found = await query.maybeSingle();
+  if (found.error) throw new Error(found.error.message);
+  if (found.data?.id) {
+    await adminClient().from("figma_sources").update({
+      url,
+      last_synced_at: new Date().toISOString(),
+    }).eq("id", found.data.id);
+    return found.data.id as string;
+  }
+  const inserted = await adminClient().from("figma_sources").insert({
+    file_key: fileKey,
+    node_id: nodeId,
+    url,
+    name: sourceName(url),
+    last_synced_at: new Date().toISOString(),
+    created_by: createdBy,
+  }).select("id").single();
+  if (inserted.error || !inserted.data) throw new Error(inserted.error?.message ?? "Could not save the Figma source");
+  return inserted.data.id as string;
+}
+
+function sourceName(url: string): string {
+  try {
+    const parts = new URL(url).pathname.split("/").filter(Boolean);
+    return decodeURIComponent(parts[parts.length - 1] || "Figma file");
+  } catch {
+    return "Figma file";
+  }
+}
+
+async function startRun(sourceId: string, createdBy: string | null): Promise<string> {
+  const { data, error } = await adminClient().from("figma_import_runs").insert({
+    source_id: sourceId,
+    status: "running",
+    created_by: createdBy,
+  }).select("id").single();
+  if (error || !data) throw new Error(error?.message ?? "Could not start the import run");
+  return data.id as string;
+}
+
+async function finishRun(runId: string, report: ImportReport, error: string | null): Promise<void> {
+  await adminClient().from("figma_import_runs").update({
+    status: report.status === "succeeded" ? "succeeded" : report.status === "rate_limited" ? "rate_limited" : "failed",
+    finished_at: new Date().toISOString(),
+    component_count: report.created.length,
+    asset_count: report.imagesStored,
+    token_count: report.tokensCreated,
+    error,
+    retry_after: report.retryAfter,
+    resume: { remainingNodeIds: report.remainingNodeIds },
+  }).eq("id", runId);
+}
+
+async function componentsForSource(sourceId: string): Promise<{ id: string; figma_node_id: string; display_name: string }[]> {
+  const { data, error } = await adminClient()
+    .from("doc_components")
+    .select("id, figma_node_id, display_name")
+    .eq("figma_source_id", sourceId);
+  if (error) throw new Error(error.message);
+  return (data ?? []).filter(row => typeof row.figma_node_id === "string" && row.figma_node_id) as {
+    id: string;
+    figma_node_id: string;
+    display_name: string;
+  }[];
+}
+
+async function thumbnailNodes(componentIds: string[]): Promise<Set<string>> {
+  const have = new Set<string>();
+  if (componentIds.length === 0) return have;
+  const { data, error } = await adminClient()
+    .from("doc_component_assets")
+    .select("component_id, figma_node_id")
+    .in("component_id", componentIds)
+    .eq("kind", "thumbnail");
+  if (error) throw new Error(error.message);
+  for (const row of data ?? []) {
+    if (row.component_id && row.figma_node_id) have.add(`${row.component_id}:${row.figma_node_id}`);
+  }
+  return have;
+}
+
+async function tokenKeys(sourceId: string): Promise<Set<string>> {
+  const { data, error } = await adminClient()
+    .from("design_tokens")
+    .select("collection, name")
+    .eq("source_id", sourceId);
+  if (error) throw new Error(error.message);
+  return new Set((data ?? []).map(row => tokenIdentity({
+    collection: String(row.collection ?? ""),
+    name: String(row.name ?? ""),
+  })));
+}
+
+function emptyReport(runId: string): ImportReport {
+  return {
+    runId,
+    status: "succeeded",
+    retryAfter: null,
+    remainingNodeIds: [],
+    created: [],
+    renamed: [],
+    skipped: [],
+    failed: [],
+    tokensCreated: 0,
+    tokensSkipped: 0,
+    imagesStored: 0,
+  };
+}
+
+function rateLimitOf(error: unknown): { message: string; retryAfter: string | null } | null {
+  if (error instanceof FigmaRequestError && error.status === 429) {
+    return { message: error.message, retryAfter: error.retryAfter };
+  }
+  if (error instanceof ImportRequestError && error.status === 429) {
+    return { message: error.message, retryAfter: error.retryAfter };
+  }
+  return null;
+}
+
+async function takenNames(
+  req: Request,
+  body: Body,
+): Promise<{ displayNames: string[]; slugs: string[] } | Response> {
+  const { data, error } = await adminClient()
+    .from("doc_components")
+    .select("display_name, slug");
+
+  if (error) {
+    const missing = error.code === "PGRST205" || error.code === "42P01" || /doc_components/i.test(error.message);
+    if (missing) return fail(req, "Apply the Figma import migration before previewing names.", 503);
+    return fail(req, error.message, 500);
+  }
+
+  const rows = (data ?? []) as Array<{ display_name?: string; slug?: string }>;
+  return {
+    displayNames: [
+      ...rows.map(row => row.display_name ?? "").filter(Boolean),
+      ...strings(body.reservedDisplayNames),
+    ],
+    slugs: [
+      ...rows.map(row => row.slug ?? "").filter(Boolean),
+      ...strings(body.reservedSlugs),
+    ],
+  };
+}
+
+function strings(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string").slice(0, RESERVED_CAP);
+}
+
+function stringList(value: unknown): string[] {
+  return strings(value);
+}
+
+function styleList(value: unknown): { nodeId: string; name: string; description: string; tokenType: string }[] {
+  if (!Array.isArray(value)) return [];
+  const styles: { nodeId: string; name: string; description: string; tokenType: string }[] = [];
+  for (const entry of value.slice(0, 200)) {
+    if (!entry || typeof entry !== "object") continue;
+    const row = entry as StyleInput;
+    if (typeof row.nodeId !== "string" || typeof row.name !== "string" || typeof row.tokenType !== "string") continue;
+    styles.push({
+      nodeId: row.nodeId,
+      name: row.name,
+      description: typeof row.description === "string" ? row.description : "",
+      tokenType: row.tokenType,
+    });
+  }
+  return styles;
+}

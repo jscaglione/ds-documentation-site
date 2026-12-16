@@ -1,5 +1,15 @@
 import { supabase, isSupabaseConfigured, Profile, UserRole } from "./supabase";
 import type { AddedNavItem, FigmaBlock, StorybookBlock } from "../contexts/EditModeContext";
+import type { DiscoverResult, PreviewComponent } from "./figma/discover";
+
+export type {
+  DiscoveredComponent,
+  DiscoveredStyle,
+  DiscoverResult,
+  PreviewComponent,
+  TokenKind,
+  VariantProp,
+} from "./figma/discover";
 
 // ─── Edge function plumbing ──────────────────────────────────────────────────
 
@@ -15,14 +25,24 @@ async function invoke<T>(name: string, body: unknown): Promise<T> {
 
   const ctx = (error as { context?: Response }).context;
   if (ctx && typeof ctx.json === "function") {
+    const status = typeof ctx.status === "number" ? ctx.status : 0;
+    const retryAfter = typeof ctx.headers?.get === "function" ? ctx.headers.get("retry-after") : null;
     try {
       const payload = await ctx.json() as { error?: string };
-      if (payload?.error) throw new Error(payload.error);
+      if (payload?.error) throw new Error(withRetryAfter(payload.error, status, retryAfter));
     } catch (e) {
       if (e instanceof Error && e.message) throw e;
     }
+    if (status === 429) throw new Error(withRetryAfter("Rate limit reached.", status, retryAfter));
   }
   throw new Error(error.message);
+}
+
+/** Append Retry-After when a 429 body does not already say when to retry. */
+function withRetryAfter(message: string, status: number, retryAfter: string | null): string {
+  const wait = retryAfter?.trim() || "";
+  if (status !== 429 || !wait || /retry after/i.test(message)) return message;
+  return `${message} Retry after ${wait}.`;
 }
 
 // ─── Doc state (the edit-mode CMS payload) ───────────────────────────────────
@@ -280,6 +300,32 @@ export function figmaFetchNode(url: string) {
   return invoke<unknown>("figma-proxy", { action: "node", url });
 }
 
+/** Cheap check of the saved Figma token. The proxy calls GET /v1/me. */
+export function figmaTestToken() {
+  return invoke<{ id: string; handle: string; email: string }>("figma-proxy", { action: "me" });
+}
+
+/** List components and styles in a Figma file. Does not write anything. */
+export function figmaDiscover(url: string) {
+  return invoke<DiscoverResult>("figma-import", { action: "discover", url });
+}
+
+/** Metadata for the selected nodes, with draft titles that avoid existing names. */
+export function figmaPreview(input: {
+  url: string;
+  nodeIds: string[];
+  reservedDisplayNames?: string[];
+  reservedSlugs?: string[];
+}) {
+  return invoke<{ components: PreviewComponent[] }>("figma-import", {
+    action: "preview",
+    url: input.url,
+    nodeIds: input.nodeIds,
+    reservedDisplayNames: input.reservedDisplayNames,
+    reservedSlugs: input.reservedSlugs,
+  });
+}
+
 export function figmaFetchImage(
   fileKey: string,
   nodeId: string,
@@ -343,6 +389,213 @@ export async function saveSiteSetting(key: string, value: string | null): Promis
       ? "The site settings table is not available yet. Apply the latest Supabase migration, then try again."
       : error.message);
   }
+}
+
+// ─── Imported Figma components ───────────────────────────────────────────────
+
+export type PublishStatus = "draft" | "published";
+export type DesignTokenType = "color" | "typography" | "spacing" | "effect";
+export type ImportRunStatus = "running" | "succeeded" | "failed" | "rate_limited";
+export type ComponentAssetKind = "image" | "thumbnail" | "svg";
+
+export interface DocComponentContent {
+  description?: string;
+  body?: string;
+}
+
+export interface DocComponent {
+  id: string;
+  slug: string;
+  name: string;
+  displayName: string;
+  status: PublishStatus;
+  publishedAt: string | null;
+  figmaSourceId: string | null;
+  figmaNodeId: string | null;
+  content: DocComponentContent;
+  props: unknown[];
+  variants: unknown[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DocComponentLoad =
+  | { state: "unconfigured" }
+  | { state: "unavailable" }
+  | { state: "not-found" }
+  | { state: "ready"; component: DocComponent };
+
+interface DocComponentRow {
+  id: string;
+  slug: string;
+  name: string;
+  display_name: string;
+  status: PublishStatus;
+  published_at: string | null;
+  figma_source_id: string | null;
+  figma_node_id: string | null;
+  content: DocComponentContent | null;
+  props: unknown[] | null;
+  variants: unknown[] | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapDocComponent(row: DocComponentRow): DocComponent {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    displayName: row.display_name,
+    status: row.status,
+    publishedAt: row.published_at,
+    figmaSourceId: row.figma_source_id,
+    figmaNodeId: row.figma_node_id,
+    content: row.content ?? {},
+    props: row.props ?? [],
+    variants: row.variants ?? [],
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+/** One imported component page. Drafts come back only for editors, via RLS. */
+export async function loadDocComponentBySlug(slug: string): Promise<DocComponentLoad> {
+  if (!supabase) return { state: "unconfigured" };
+
+  const { data, error } = await supabase
+    .from("doc_components")
+    .select("id, slug, name, display_name, status, published_at, figma_source_id, figma_node_id, content, props, variants, created_at, updated_at")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (error) {
+    const missing = error.code === "PGRST205" || error.code === "42P01" || /doc_components/i.test(error.message);
+    if (missing) return { state: "unavailable" };
+    throw new Error(error.message);
+  }
+  if (!data) return { state: "not-found" };
+  return { state: "ready", component: mapDocComponent(data as DocComponentRow) };
+}
+
+export interface FigmaImportReport {
+  runId: string | null;
+  status: "succeeded" | "rate_limited" | "failed";
+  retryAfter: string | null;
+  remainingNodeIds: string[];
+  created: { nodeId: string; name: string; displayName: string; slug: string }[];
+  renamed: { nodeId: string; name: string; displayName: string; slug: string }[];
+  skipped: { nodeId: string; name: string; reason: string }[];
+  failed: { nodeId: string; name: string; error: string }[];
+  tokensCreated: number;
+  tokensSkipped: number;
+  imagesStored: number;
+}
+
+export function figmaImport(input: {
+  url: string;
+  nodeIds: string[];
+  styles: { nodeId: string; name: string; description: string; tokenType: string }[];
+  reservedDisplayNames?: string[];
+  reservedSlugs?: string[];
+}) {
+  return invoke<FigmaImportReport>("figma-import", {
+    action: "import",
+    url: input.url,
+    nodeIds: input.nodeIds,
+    styles: input.styles,
+    reservedDisplayNames: input.reservedDisplayNames,
+    reservedSlugs: input.reservedSlugs,
+  });
+}
+
+export interface ComponentThumbnail {
+  url: string | null;
+  width: number | null;
+  height: number | null;
+}
+
+/** Signed URL for a stored thumbnail. The bucket stays private. */
+export async function loadComponentThumbnails(componentId: string): Promise<ComponentThumbnail[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("doc_component_assets")
+    .select("storage_path, width, height")
+    .eq("component_id", componentId)
+    .eq("kind", "thumbnail");
+  if (error || !data) return [];
+  const thumbs: ComponentThumbnail[] = [];
+  for (const row of data) {
+    const signed = await supabase.storage.from("figma-assets").createSignedUrl(row.storage_path, 60 * 60);
+    thumbs.push({
+      url: signed.data?.signedUrl ?? null,
+      width: typeof row.width === "number" ? row.width : null,
+      height: typeof row.height === "number" ? row.height : null,
+    });
+  }
+  return thumbs;
+}
+
+export async function saveDocComponentProse(
+  id: string,
+  content: { description: string; body: string },
+): Promise<void> {
+  if (!supabase) throw new Error("Supabase is not configured");
+  const { error } = await supabase
+    .from("doc_components")
+    .update({ content })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function setDocComponentPublished(id: string, published: boolean): Promise<void> {
+  if (!supabase) throw new Error("Supabase is not configured");
+  const { error } = await supabase
+    .from("doc_components")
+    .update({
+      status: published ? "published" : "draft",
+      published_at: published ? new Date().toISOString() : null,
+    })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export interface DraftComponentSummary {
+  id: string;
+  slug: string;
+  displayName: string;
+}
+
+export async function listDraftComponents(): Promise<DraftComponentSummary[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("doc_components")
+    .select("id, slug, display_name")
+    .eq("status", "draft")
+    .order("display_name", { ascending: true });
+  if (error) {
+    const missing = error.code === "PGRST205" || error.code === "42P01" || /doc_components/i.test(error.message);
+    if (missing) return [];
+    throw new Error(error.message);
+  }
+  return (data ?? []).map(row => ({
+    id: row.id as string,
+    slug: row.slug as string,
+    displayName: row.display_name as string,
+  }));
+}
+
+export async function publishDocComponents(ids: string[]): Promise<void> {
+  if (!supabase) throw new Error("Supabase is not configured");
+  if (ids.length === 0) return;
+  const { error } = await supabase
+    .from("doc_components")
+    .update({
+      status: "published",
+      published_at: new Date().toISOString(),
+    })
+    .in("id", ids);
+  if (error) throw new Error(error.message);
 }
 
 export { isSupabaseConfigured };

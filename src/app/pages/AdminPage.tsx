@@ -7,7 +7,7 @@ import {
 import {
   listProfiles, updateProfile, inviteUser, deleteUser,
   listCredentials, setCredential, revokeCredential, createCredential, deleteCredential,
-  isBuiltinService, CredentialStatus,
+  isBuiltinService, CredentialStatus, figmaTestToken,
 } from "../lib/api";
 import { Profile, UserRole } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
@@ -444,21 +444,46 @@ interface ApiKeyCardProps {
   onSave: (v: string) => void;
   onRevoke: () => void;
   onRemove?: () => void;
+  /** Resolves with the success text. Throw to show an error under the token. */
+  onTest?: () => Promise<string>;
   placeholder?: string;
 }
 
-function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke, onRemove, placeholder = "Paste your API key…" }: ApiKeyCardProps) {
+function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke, onRemove, onTest, placeholder = "Paste your API key…" }: ApiKeyCardProps) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const [removing, setRemoving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState<{ ok: boolean; message: string } | null>(null);
 
   const connected = !!status?.configured;
+
+  useEffect(() => {
+    setTestResult(null);
+  }, [status?.configured, status?.last4, status?.updated_at]);
 
   function handleSave() {
     if (!draft.trim()) return;
     onSave(draft.trim());
     setDraft("");
     setEditing(false);
+  }
+
+  async function handleTest() {
+    if (!onTest || testing) return;
+    setTesting(true);
+    setTestResult(null);
+    try {
+      setTestResult({ ok: true, message: await onTest() });
+    } catch (e) {
+      const raw = e instanceof Error ? e.message : "Could not test the token";
+      setTestResult({
+        ok: false,
+        message: raw === "no-token" ? "No Figma token is saved. Connect one, then test it." : raw,
+      });
+    } finally {
+      setTesting(false);
+    }
   }
 
   return (
@@ -578,11 +603,37 @@ function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke
           <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.8125rem", color: "var(--muted-foreground)", flex: 1, letterSpacing: "0.05em" }}>
             {maskKey(status?.last4 ?? "")}
           </span>
+          {onTest && (
+            <button
+              type="button"
+              onClick={() => void handleTest()}
+              disabled={testing}
+              style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", fontWeight: 500, color: "var(--foreground)", background: "var(--card)", border: "1px solid var(--border)", borderRadius: "var(--radius)", cursor: testing ? "default" : "pointer", padding: "5px 12px", flexShrink: 0, opacity: testing ? 0.7 : 1 }}
+              onMouseEnter={e => { if (!testing) e.currentTarget.style.background = "var(--background)"; }}
+              onMouseLeave={e => { e.currentTarget.style.background = "var(--card)"; }}
+            >
+              {testing ? "Testing…" : "Test token"}
+            </button>
+          )}
           {status?.updated_at && (
             <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", color: "var(--muted-foreground)" }}>
               Updated {status.updated_at.slice(0, 10)}
             </span>
           )}
+        </div>
+      )}
+
+      {onTest && testResult && !editing && (
+        <div
+          className="px-5 py-3"
+          style={{ borderTop: "1px solid var(--border)", background: testResult.ok ? "#DCFCE7" : "#FEF2F2" }}
+        >
+          <p
+            role="status"
+            style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: testResult.ok ? "#166534" : "#991B1B", margin: 0, lineHeight: 1.5 }}
+          >
+            {testResult.message}
+          </p>
         </div>
       )}
 
@@ -727,6 +778,24 @@ function StorybookUrlCard() {
 }
 
 // ─── API Keys Tab ─────────────────────────────────────────────────────────────
+
+async function testFigmaToken(): Promise<string> {
+  let me: { handle: string; email: string };
+  try {
+    me = await figmaTestToken();
+  } catch (e) {
+    const message = e instanceof Error ? e.message : "Could not test the Figma token";
+    if (message === "Could not parse Figma URL" || message.startsWith("Unknown action")) {
+      throw new Error("Token test is not available until the figma-proxy Edge Function is deployed.");
+    }
+    throw e instanceof Error ? e : new Error(message);
+  }
+  const handle = me.handle.trim();
+  const email = me.email.trim();
+  if (handle && email) return `Token works. Signed in to Figma as ${handle} (${email}).`;
+  if (handle || email) return `Token works. Signed in to Figma as ${handle || email}.`;
+  return "Token works, but Figma did not return a handle or email.";
+}
 
 function FigmaIcon() {
   return (
@@ -983,6 +1052,7 @@ function ApiKeysTab() {
           status={creds.figma}
           onSave={v => void save("figma", v)}
           onRevoke={() => void revoke("figma")}
+          onTest={testFigmaToken}
           placeholder="figd_…"
         />
       </section>
