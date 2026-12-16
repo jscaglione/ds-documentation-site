@@ -3,7 +3,7 @@ import type { ChangelogEntry } from "../types";
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
     version: "2.7.0",
-    date: "Unreleased",
+    date: "Dec 15, 2026",
     tag: "minor",
     summary: "Figma import, in progress: discover a file, save drafts, and publish them.",
     changes: [
