@@ -1,7 +1,15 @@
-import { useEffect, useState } from "react";
-import { useParams } from "react-router";
+import { useEffect, useState, type CSSProperties } from "react";
+import { Link, useParams } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
-import { DocComponent, DocComponentLoad, loadDocComponentBySlug } from "../lib/api";
+import {
+  ComponentThumbnail,
+  DocComponent,
+  DocComponentLoad,
+  loadComponentThumbnails,
+  loadDocComponentBySlug,
+  saveDocComponentProse,
+  setDocComponentPublished,
+} from "../lib/api";
 
 // Hand-rolled, not DocPage: DocPage embeds Storybook on every /components path.
 // Storybook links on imported pages are a later step.
@@ -11,14 +19,25 @@ export function ImportedComponentPage() {
   const { canEdit } = useAuth();
   const [load, setLoad] = useState<DocComponentLoad | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [description, setDescription] = useState("");
+  const [body, setBody] = useState("");
+  const [thumbs, setThumbs] = useState<ComponentThumbnail[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     let cancelled = false;
     setLoad(null);
     setError(null);
     loadDocComponentBySlug(slug)
-      .then(result => {
-        if (!cancelled) setLoad(result);
+      .then(async result => {
+        if (cancelled) return;
+        setLoad(result);
+        if (result.state !== "ready") return;
+        setDescription(textField(result.component.content.description));
+        setBody(textField(result.component.content.body));
+        const images = await loadComponentThumbnails(result.component.id);
+        if (!cancelled) setThumbs(images);
       })
       .catch(e => {
         if (!cancelled) setError(e instanceof Error ? e.message : "Could not load this component");
@@ -58,8 +77,41 @@ export function ImportedComponentPage() {
     );
   }
 
-  const description = textField(component.content.description);
-  const body = textField(component.content.body);
+  async function saveProse() {
+    setSaving(true);
+    setNotice("");
+    try {
+      await saveDocComponentProse(component.id, { description, body });
+      setNotice("Saved. A later Figma refresh will not replace this text.");
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not save");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function togglePublished() {
+    setSaving(true);
+    setNotice("");
+    try {
+      const next = component.status !== "published";
+      await setDocComponentPublished(component.id, next);
+      setLoad({
+        state: "ready",
+        component: {
+          ...component,
+          status: next ? "published" : "draft",
+          publishedAt: next ? new Date().toISOString() : null,
+        },
+      });
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not update publishing");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const image = thumbs.find(thumb => thumb.url);
 
   return (
     <div>
@@ -95,38 +147,98 @@ export function ImportedComponentPage() {
               Draft
             </span>
           )}
+          {canEdit && (
+            <button type="button" onClick={() => void togglePublished()} disabled={saving} style={quietButton}>
+              {component.status === "published" ? "Unpublish" : "Publish"}
+            </button>
+          )}
         </div>
-        <p
-          style={{
-            fontFamily: "var(--font-sans)",
-            fontSize: "1rem",
-            color: "var(--muted-foreground)",
-            lineHeight: 1.65,
-            margin: 0,
-            maxWidth: "62ch",
-          }}
-        >
-          {description || "Imported from Figma. This page has no overview yet."}
-        </p>
+        {canEdit ? (
+          <textarea
+            value={description}
+            onChange={event => setDescription(event.target.value)}
+            rows={3}
+            style={fieldStyle}
+            aria-label="Overview"
+          />
+        ) : (
+          <p style={ledeStyle}>{description || "Imported from Figma. This page has no overview yet."}</p>
+        )}
       </div>
-      {body && (
-        <p
+      {image?.url && (
+        <img
+          src={image.url}
+          alt=""
           style={{
-            fontFamily: "var(--font-sans)",
-            fontSize: "0.9375rem",
-            color: "var(--foreground)",
-            lineHeight: 1.7,
-            margin: 0,
-            maxWidth: "68ch",
-            whiteSpace: "pre-wrap",
+            maxWidth: "100%",
+            height: "auto",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius)",
+            background: "var(--muted)",
+            marginBottom: "1.5rem",
           }}
-        >
-          {body}
-        </p>
+        />
+      )}
+      {canEdit ? (
+        <div className="flex flex-col gap-3">
+          <textarea
+            value={body}
+            onChange={event => setBody(event.target.value)}
+            rows={8}
+            placeholder="Usage notes. This text stays when Figma data is refreshed."
+            style={fieldStyle}
+            aria-label="Usage notes"
+          />
+          <div className="flex items-center gap-3">
+            <button type="button" onClick={() => void saveProse()} disabled={saving} style={quietButton}>
+              {saving ? "Saving…" : "Save text"}
+            </button>
+            <Link to="/components/drafts" style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--primary)" }}>
+              All drafts
+            </Link>
+          </div>
+          {notice && <p style={ledeStyle}>{notice}</p>}
+        </div>
+      ) : (
+        body && <p style={{ ...ledeStyle, color: "var(--foreground)", whiteSpace: "pre-wrap" }}>{body}</p>
       )}
     </div>
   );
 }
+
+const ledeStyle: CSSProperties = {
+  fontFamily: "var(--font-sans)",
+  fontSize: "1rem",
+  color: "var(--muted-foreground)",
+  lineHeight: 1.65,
+  margin: 0,
+  maxWidth: "62ch",
+};
+
+const fieldStyle: CSSProperties = {
+  fontFamily: "var(--font-sans)",
+  fontSize: "0.9375rem",
+  color: "var(--foreground)",
+  background: "var(--background)",
+  border: "1px solid var(--border)",
+  borderRadius: "var(--radius)",
+  padding: "10px 12px",
+  width: "100%",
+  maxWidth: "68ch",
+  lineHeight: 1.6,
+};
+
+const quietButton: CSSProperties = {
+  fontFamily: "var(--font-sans)",
+  fontSize: "0.75rem",
+  fontWeight: 600,
+  color: "var(--foreground)",
+  background: "var(--card)",
+  border: "1px solid var(--border)",
+  borderRadius: "var(--radius)",
+  padding: "5px 10px",
+  cursor: "pointer",
+};
 
 function visibleComponent(component: DocComponent, canEdit: boolean): DocComponent | null {
   if (component.status === "draft" && !canEdit) return null;

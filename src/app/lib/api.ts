@@ -478,4 +478,124 @@ export async function loadDocComponentBySlug(slug: string): Promise<DocComponent
   return { state: "ready", component: mapDocComponent(data as DocComponentRow) };
 }
 
+export interface FigmaImportReport {
+  runId: string | null;
+  status: "succeeded" | "rate_limited" | "failed";
+  retryAfter: string | null;
+  remainingNodeIds: string[];
+  created: { nodeId: string; name: string; displayName: string; slug: string }[];
+  renamed: { nodeId: string; name: string; displayName: string; slug: string }[];
+  skipped: { nodeId: string; name: string; reason: string }[];
+  failed: { nodeId: string; name: string; error: string }[];
+  tokensCreated: number;
+  tokensSkipped: number;
+  imagesStored: number;
+}
+
+export function figmaImport(input: {
+  url: string;
+  nodeIds: string[];
+  styles: { nodeId: string; name: string; description: string; tokenType: string }[];
+  reservedDisplayNames?: string[];
+  reservedSlugs?: string[];
+}) {
+  return invoke<FigmaImportReport>("figma-import", {
+    action: "import",
+    url: input.url,
+    nodeIds: input.nodeIds,
+    styles: input.styles,
+    reservedDisplayNames: input.reservedDisplayNames,
+    reservedSlugs: input.reservedSlugs,
+  });
+}
+
+export interface ComponentThumbnail {
+  url: string | null;
+  width: number | null;
+  height: number | null;
+}
+
+/** Signed URL for a stored thumbnail. The bucket stays private. */
+export async function loadComponentThumbnails(componentId: string): Promise<ComponentThumbnail[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("doc_component_assets")
+    .select("storage_path, width, height")
+    .eq("component_id", componentId)
+    .eq("kind", "thumbnail");
+  if (error || !data) return [];
+  const thumbs: ComponentThumbnail[] = [];
+  for (const row of data) {
+    const signed = await supabase.storage.from("figma-assets").createSignedUrl(row.storage_path, 60 * 60);
+    thumbs.push({
+      url: signed.data?.signedUrl ?? null,
+      width: typeof row.width === "number" ? row.width : null,
+      height: typeof row.height === "number" ? row.height : null,
+    });
+  }
+  return thumbs;
+}
+
+export async function saveDocComponentProse(
+  id: string,
+  content: { description: string; body: string },
+): Promise<void> {
+  if (!supabase) throw new Error("Supabase is not configured");
+  const { error } = await supabase
+    .from("doc_components")
+    .update({ content })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export async function setDocComponentPublished(id: string, published: boolean): Promise<void> {
+  if (!supabase) throw new Error("Supabase is not configured");
+  const { error } = await supabase
+    .from("doc_components")
+    .update({
+      status: published ? "published" : "draft",
+      published_at: published ? new Date().toISOString() : null,
+    })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+}
+
+export interface DraftComponentSummary {
+  id: string;
+  slug: string;
+  displayName: string;
+}
+
+export async function listDraftComponents(): Promise<DraftComponentSummary[]> {
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("doc_components")
+    .select("id, slug, display_name")
+    .eq("status", "draft")
+    .order("display_name", { ascending: true });
+  if (error) {
+    const missing = error.code === "PGRST205" || error.code === "42P01" || /doc_components/i.test(error.message);
+    if (missing) return [];
+    throw new Error(error.message);
+  }
+  return (data ?? []).map(row => ({
+    id: row.id as string,
+    slug: row.slug as string,
+    displayName: row.display_name as string,
+  }));
+}
+
+export async function publishDocComponents(ids: string[]): Promise<void> {
+  if (!supabase) throw new Error("Supabase is not configured");
+  if (ids.length === 0) return;
+  const { error } = await supabase
+    .from("doc_components")
+    .update({
+      status: "published",
+      published_at: new Date().toISOString(),
+    })
+    .in("id", ids);
+  if (error) throw new Error(error.message);
+}
+
 export { isSupabaseConfigured };
