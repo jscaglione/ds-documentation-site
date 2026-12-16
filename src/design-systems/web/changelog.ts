@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.10.0",
+    date: "Dec 16, 2026",
+    tag: "minor",
+    summary: "Published Figma color, type, and effect styles show on the Colors and Typography pages.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Colors lists published color styles as swatches with the name, hex, and a click to copy.",
+          "Typography lists published text styles with a live specimen, plus font, size, weight, and line height.",
+          "Effect styles show on Colors when any are published.",
+          "Editors also see draft tokens, marked Draft, and a Removed in Figma flag when a style is gone.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.9.0",
     date: "Dec 15, 2026",
     tag: "minor",

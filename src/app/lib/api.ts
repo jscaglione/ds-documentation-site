@@ -685,6 +685,50 @@ export function figmaResyncApply(input: {
   );
 }
 
+export interface DesignToken {
+  id: string;
+  name: string;
+  collection: string;
+  tokenType: string;
+  value: unknown;
+  mode: string;
+  status: PublishStatus;
+  syncStatus: string | null;
+  removedInFigmaAt: string | null;
+}
+
+/** Published tokens for everyone. Editors also receive drafts, via RLS. */
+export async function listDesignTokens(types: string[]): Promise<DesignToken[]> {
+  if (!supabase || types.length === 0) return [];
+  const columns = "id, name, collection, token_type, value, mode, status";
+  const full = await supabase
+    .from("design_tokens")
+    .select(`${columns}, sync_status, removed_in_figma_at`)
+    .in("token_type", types)
+    .order("collection", { ascending: true })
+    .order("name", { ascending: true });
+  const missingColumn = full.error && /sync_status|removed_in_figma_at|column/i.test(full.error.message);
+  const { data, error } = missingColumn
+    ? await supabase.from("design_tokens").select(columns).in("token_type", types).order("collection", { ascending: true }).order("name", { ascending: true })
+    : full;
+  if (error) {
+    const missing = error.code === "PGRST205" || error.code === "42P01" || /design_tokens/i.test(error.message);
+    if (missing) return [];
+    throw new Error(error.message);
+  }
+  return (data ?? []).map(row => ({
+    id: row.id as string,
+    name: row.name as string,
+    collection: (row.collection as string) ?? "",
+    tokenType: row.token_type as string,
+    value: row.value,
+    mode: (row.mode as string) ?? "",
+    status: row.status as PublishStatus,
+    syncStatus: "sync_status" in row ? (row.sync_status as string | null) : null,
+    removedInFigmaAt: "removed_in_figma_at" in row ? (row.removed_in_figma_at as string | null) : null,
+  }));
+}
+
 export async function listDraftTokens(): Promise<DraftTokenSummary[]> {
   if (!supabase) return [];
   const full = await supabase

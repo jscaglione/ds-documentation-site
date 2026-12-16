@@ -1,4 +1,5 @@
 import { DocPage, DocSection } from "../components/DocPage";
+import { FigmaColorTokens } from "../components/FigmaTokenSections";
 import { useState } from "react";
 
 interface ColorSwatch {
@@ -152,6 +153,8 @@ export function ColorsPage() {
           ))}
         </div>
       </DocSection>
+
+      <FigmaColorTokens />
 
       <DocSection
         id="primary-palette"
