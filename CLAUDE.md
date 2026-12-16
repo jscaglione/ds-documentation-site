@@ -61,7 +61,7 @@ The sidebar, breadcrumbs, and prev/next footer all derive from `activeSegment.na
 | `doc_state` | single `'global'` row, the edit-mode payload | `anon`+`authenticated` read; update requires `can_edit()` |
 | `service_credentials` | Figma / Anthropic / OpenAI keys | admin-only, and `secret` has **column-level SELECT revoked** |
 
-`service_credentials.secret` is write-only from the browser's point of view: `GRANT SELECT` names every column except `secret`, so PostgREST cannot return it regardless of policy. Only the Edge Functions (service-role key) read it. The UI shows `configured` + `last4`.
+`service_credentials.secret` is write-only from the browser's point of view: `GRANT SELECT` names every column except `secret`, so PostgREST cannot return it regardless of policy. Anthropic and OpenAI keys stay in that column. The Figma token does not: `/admin` still updates the row, a trigger stores the value in Vault as `figma_access_token`, and the column is left empty (`configured` is a real boolean for that row). `getSecret("figma")` calls `get_service_secret`, which is `service_role` only. The UI shows `configured` + `last4`.
 
 `auth_role()` is `SECURITY DEFINER` so policies on `profiles` can call it without recursing into their own check — don't inline `select role from profiles` into a policy.
 
@@ -69,7 +69,7 @@ The sidebar, breadcrumbs, and prev/next footer all derive from `activeSegment.na
 
 All third-party calls happen server-side. Shared helpers are in `_shared/util.ts` (`getCaller`, `canEdit`, `getSecret`, CORS).
 
-- **`figma-proxy`** — `verify_jwt = true`. Editors and admins only (`proxyAccess`). Anonymous callers get 401 and viewers get 403. Public pages render stored thumbnails and do not call it.
+- **`figma-proxy`** — `verify_jwt = true`. Editors and admins only (`proxyAccess`). Anonymous callers get 401 and viewers get 403. Public pages render stored thumbnails and do not call it. CORS allows `https://jamesscaglione.com` and the Vite dev (5173) and preview (4173) localhost origins. `figma-import` uses the same origin list and also has `verify_jwt = true`.
 - **`ai-generate`** — editors/admins only. Builds the documentation prompt and calls Claude (`claude-opus-5`, `output_config.effort: "medium"`, `fallbacks: "default"`). Thinking is on by default on Opus 5, so it selects the `text` block rather than `content[0]`, and checks `stop_reason === "refusal"`.
 - **`admin-users`** — invite and delete, which need `auth.admin` and therefore the service-role key. Role and name changes are plain table updates from the client under RLS.
 

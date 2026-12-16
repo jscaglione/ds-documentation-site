@@ -1,5 +1,7 @@
 // Shared helpers for the DS Docs Edge Functions.
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import { accessControlAllowOrigin } from "./cors.ts";
+import { vaultSecretFunctionMissing } from "./vaultSecret.ts";
 
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "*")
   .split(",")
@@ -7,17 +9,15 @@ const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ?? "*")
   .filter(Boolean);
 
 export function corsHeaders(req: Request): Record<string, string> {
-  const origin = req.headers.get("origin") ?? "";
-  const allow =
-    ALLOWED_ORIGINS.includes("*") ? "*"
-    : ALLOWED_ORIGINS.includes(origin) ? origin
-    : ALLOWED_ORIGINS[0] ?? "";
-  return {
-    "Access-Control-Allow-Origin": allow,
+  const headers: Record<string, string> = {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Vary": "Origin",
   };
+  const allow = accessControlAllowOrigin(req.url, req.headers.get("origin"), ALLOWED_ORIGINS);
+  // Figma functions omit the header for any other origin. They never use "*".
+  if (allow) headers["Access-Control-Allow-Origin"] = allow;
+  return headers;
 }
 
 export function json(
@@ -79,8 +79,24 @@ export function canEdit(caller: Caller): boolean {
   return caller?.role === "admin" || caller?.role === "editor";
 }
 
-/** Read a stored third-party key. Returns "" when the service is not configured. */
+/**
+ * Read a stored third-party key. Returns "" when the service is not configured.
+ * The Figma token is in Vault. Other services still use service_credentials.secret.
+ * Until the Vault migration is applied, a missing get_service_secret falls back
+ * to that column so a function deploy does not drop the token.
+ */
 export async function getSecret(service: string): Promise<string> {
+  if (service === "figma") {
+    const { data, error } = await adminClient().rpc("get_service_secret", {
+      service_name: "figma",
+    });
+    if (!error) return typeof data === "string" ? data : "";
+    if (!vaultSecretFunctionMissing(error)) {
+      console.error("get_service_secret failed");
+      return "";
+    }
+  }
+
   const { data } = await adminClient()
     .from("service_credentials")
     .select("secret")
