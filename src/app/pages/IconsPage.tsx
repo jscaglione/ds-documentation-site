@@ -72,7 +72,7 @@ export function IconsPage() {
           <div
             className="flex items-center gap-2 px-3 h-9"
             style={{
-              background: "var(--card)",
+              background: "var(--input-background)",
               border: "1px solid var(--border)",
               borderRadius: "var(--radius)",
               maxWidth: "280px",

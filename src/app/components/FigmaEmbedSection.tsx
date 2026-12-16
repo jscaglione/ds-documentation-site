@@ -530,8 +530,8 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
                         padding: "5px 8px",
                         paddingRight: isDirty ? "26px" : "8px",
                         background: isDirty
-                          ? "color-mix(in srgb,var(--primary) 5%,var(--background))"
-                          : "var(--background)",
+                          ? "color-mix(in srgb,var(--primary) 5%,var(--input-background))"
+                          : "var(--input-background)",
                         border: "1px solid",
                         borderColor: isDirty ? "var(--primary)" : "var(--border)",
                         borderRadius: "var(--radius)",
@@ -998,7 +998,7 @@ function FigmaImportBar({ pageId }: { pageId: string }) {
     <div>
       <div
         className="flex items-center gap-2.5"
-        style={{ padding: "10px 14px", border: focused ? "1px solid var(--primary)" : "1px dashed var(--border)", borderRadius: "var(--radius)", background: focused ? "color-mix(in srgb,var(--primary) 3%,var(--card))" : "var(--card)", transition: "border-color 0.15s,background 0.15s", boxShadow: focused ? "0 0 0 3px color-mix(in srgb,var(--primary) 12%,transparent)" : "none" }}
+        style={{ padding: "10px 14px", border: focused ? "1px solid var(--primary)" : "1px dashed var(--border)", borderRadius: "var(--radius)", background: focused ? "color-mix(in srgb,var(--primary) 3%,var(--input-background))" : "var(--input-background)", transition: "border-color 0.15s,background 0.15s", boxShadow: focused ? "0 0 0 3px color-mix(in srgb,var(--primary) 12%,transparent)" : "none" }}
       >
         <FigmaIcon size={14} />
         <input ref={inputRef} type="url" value={url} placeholder="Paste a Figma design or component URL…"

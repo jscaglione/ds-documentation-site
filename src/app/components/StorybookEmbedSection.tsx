@@ -184,7 +184,7 @@ function StorybookImportBar({ pageId }: { pageId: string }) {
           padding: "10px 14px",
           border: focused ? "1px solid var(--primary)" : "1px dashed var(--border)",
           borderRadius: "var(--radius)",
-          background: focused ? "color-mix(in srgb,var(--primary) 3%,var(--card))" : "var(--card)",
+          background: focused ? "color-mix(in srgb,var(--primary) 3%,var(--input-background))" : "var(--input-background)",
           transition: "border-color 0.15s,background 0.15s",
           boxShadow: focused ? "0 0 0 3px color-mix(in srgb,var(--primary) 12%,transparent)" : "none",
         }}

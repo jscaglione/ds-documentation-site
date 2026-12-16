@@ -555,7 +555,7 @@ const inputStyle: React.CSSProperties = {
   padding: "8px 10px",
   border: "1px solid var(--border)",
   borderRadius: "var(--radius)",
-  background: "var(--background)",
+  background: "var(--input-background)",
   color: "var(--foreground)",
   outline: "none",
   width: "100%",

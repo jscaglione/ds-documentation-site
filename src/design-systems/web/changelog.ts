@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.14.2",
+    date: "Dec 16, 2026",
+    tag: "patch",
+    summary: "Borders are hairlines again, including inputs, buttons, and the theme control.",
+    changes: [
+      {
+        type: "changed",
+        items: [
+          "--border is the hairline from before 2.14.0: 8% ink on the page, and the same mix in dark mode. Sidebar and top-bar edges use the 7% mix they had then. Inputs, search fields, outline buttons, chips, icon tiles, the theme choice, and paste fields use that hairline too.",
+          "Inputs and search fields use --input-background, a gray well that is a step darker than the light page and a step above the dark page. Placeholder and typed text stay at least 4.5:1 on that fill. Outline and quiet buttons stay unfilled.",
+          "--border-strong and --input are defined and follow the same hairline. A custom theme can point --border-strong at a stronger pair later. Focus rings stay on --ring.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.14.0",
     date: "Dec 16, 2026",
     tag: "minor",

@@ -124,7 +124,8 @@ export function ThemingPage() {
                 { token: "--card", default: "#FFFFFF", usage: "Surface / card background" },
                 { token: "--foreground", default: "#0E0F16", usage: "Primary text" },
                 { token: "--muted-foreground", default: "#636474", usage: "Secondary text, labels" },
-                { token: "--border", default: "light #81828B / dark #787A88", usage: "Dividers and control boundaries" },
+                { token: "--border", default: "8% ink", usage: "Dividers, cards, inputs, buttons" },
+                { token: "--border-strong", default: "same as --border", usage: "Reserved. Follows the hairline until a theme overrides it" },
                 { token: "--radius", default: "0.25rem", usage: "Base border radius" },
                 { token: "--font-sans", default: "'Plus Jakarta Sans'", usage: "UI text family" },
                 { token: "--font-mono", default: "'JetBrains Mono'", usage: "Code, labels, tabular data" },
@@ -133,7 +134,7 @@ export function ThemingPage() {
                   key={row.token}
                   style={{
                     background: i % 2 === 0 ? "var(--card)" : "transparent",
-                    borderBottom: i < 8 ? "1px solid var(--border)" : "none",
+                    borderBottom: i < 9 ? "1px solid var(--border)" : "none",
                   }}
                 >
                   <td style={{ padding: "10px 16px" }}>

@@ -177,7 +177,7 @@ function UsersTab() {
   const inputStyle: React.CSSProperties = {
     fontFamily: "var(--font-sans)", fontSize: "0.8125rem", padding: "5px 8px",
     border: "1px solid var(--border)", borderRadius: "var(--radius)",
-    background: "var(--card)", color: "var(--foreground)", outline: "none", width: "100%",
+    background: "var(--input-background)", color: "var(--foreground)", outline: "none", width: "100%",
   };
 
   if (loading) return <Spinner />;
@@ -190,7 +190,7 @@ function UsersTab() {
       <div className="flex items-center gap-3 mb-5">
         <div
           className="flex items-center gap-2 flex-1 max-w-xs px-3 h-9"
-          style={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: "var(--radius)" }}
+          style={{ background: "var(--input-background)", border: "1px solid var(--border)", borderRadius: "var(--radius)" }}
         >
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ color: "var(--muted-foreground)", flexShrink: 0 }}>
             <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
@@ -648,7 +648,7 @@ function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke
             placeholder={placeholder}
             autoFocus
             onKeyDown={e => { if (e.key === "Enter") handleSave(); if (e.key === "Escape") setEditing(false); }}
-            style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: "0.8125rem", padding: "7px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius)", outline: "none", background: "var(--card)", color: "var(--foreground)" }}
+            style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: "0.8125rem", padding: "7px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius)", outline: "none", background: "var(--input-background)", color: "var(--foreground)" }}
           />
           <button
             onClick={handleSave}
@@ -747,7 +747,7 @@ function StorybookUrlCard() {
             placeholder={loaded ? "https://example.com/storybook" : "Loading…"}
             onChange={e => { setDraft(e.target.value); setSaved(null); setError(null); }}
             onKeyDown={e => { if (e.key === "Enter") void onSave(); }}
-            style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: "0.8125rem", padding: "7px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius)", outline: "none", background: "var(--card)", color: "var(--foreground)", opacity: loaded ? 1 : 0.6 }}
+            style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: "0.8125rem", padding: "7px 10px", border: "1px solid var(--border)", borderRadius: "var(--radius)", outline: "none", background: "var(--input-background)", color: "var(--foreground)", opacity: loaded ? 1 : 0.6 }}
           />
           <button
             onClick={() => void onSave()}
@@ -862,7 +862,7 @@ function ApiKeysTab() {
   const inputStyle: React.CSSProperties = {
     fontFamily: "var(--font-sans)", fontSize: "0.8125rem", padding: "7px 10px",
     border: "1px solid var(--border)", borderRadius: "var(--radius)",
-    background: "var(--card)", color: "var(--foreground)", outline: "none", width: "100%",
+    background: "var(--input-background)", color: "var(--foreground)", outline: "none", width: "100%",
   };
 
   async function save(service: string, secret: string) {

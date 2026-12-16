@@ -9,7 +9,7 @@ export const authInputStyle: React.CSSProperties = {
   padding: "9px 11px",
   border: "1px solid var(--border)",
   borderRadius: "var(--radius)",
-  background: "var(--card)",
+  background: "var(--input-background)",
   color: "var(--foreground)",
   outline: "none",
 };

@@ -262,7 +262,7 @@ const fieldStyle: CSSProperties = {
   fontFamily: "var(--font-sans)",
   fontSize: "0.9375rem",
   color: "var(--foreground)",
-  background: "var(--background)",
+  background: "var(--input-background)",
   border: "1px solid var(--border)",
   borderRadius: "var(--radius)",
   padding: "10px 12px",

@@ -216,7 +216,7 @@ function dangerButton(disabled: boolean): CSSProperties {
     fontWeight: 600,
     color: disabled ? "var(--muted-foreground)" : "var(--danger-foreground)",
     background: "var(--card)",
-    border: "1px solid #FECACA",
+    border: "1px solid var(--border)",
     borderRadius: "var(--radius)",
     padding: "5px 10px",
     cursor: disabled ? "not-allowed" : "pointer",
