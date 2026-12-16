@@ -39,4 +39,10 @@ describe("edge function copies", () => {
       read("src/app/lib/figma/importPlan.ts"),
     );
   });
+
+  it("keeps the discard plan identical inside supabase/functions", () => {
+    expect(read("supabase/functions/_shared/discardPlan.ts")).toBe(
+      read("src/app/lib/figma/discardPlan.ts"),
+    );
+  });
 });

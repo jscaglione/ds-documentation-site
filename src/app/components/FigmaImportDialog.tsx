@@ -7,6 +7,7 @@ import {
   DiscoverResult,
   FigmaImportReport,
   PreviewComponent,
+  figmaDiscardDrafts,
   figmaDiscover,
   figmaImport,
   figmaPreview,
@@ -31,7 +32,9 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
   const [preview, setPreview] = useState<PreviewComponent[]>([]);
   const [progress, setProgress] = useState("");
   const [report, setReport] = useState<FigmaImportReport | null>(null);
+  const [runIds, setRunIds] = useState<string[]>([]);
   const [remaining, setRemaining] = useState<string[]>([]);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -119,12 +122,30 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
     }
   }
 
+  async function discardImport() {
+    setBusy(true);
+    setError("");
+    try {
+      const result = await figmaDiscardDrafts({ runIds });
+      setConfirmDiscard(false);
+      setReport(null);
+      setRunIds([]);
+      setError("");
+      setProgress(`Discarded ${result.discardedComponents} components and ${result.discardedTokens} tokens.`);
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function runImport(ids: string[], includeStyles: boolean) {
     setBusy(true);
     setError("");
     setStep("report");
     const queue = [...ids];
     const acc = emptyReport();
+    const accRunIds: string[] = [];
     let sendStyles = includeStyles;
     try {
       const reserved = reservedPages();
@@ -146,6 +167,7 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
         });
         sendStyles = false;
         mergeReport(acc, result);
+        if (result.runId) accRunIds.push(result.runId);
         if (result.status === "rate_limited") {
           setRemaining([...result.remainingNodeIds, ...queue]);
           acc.status = "rate_limited";
@@ -154,6 +176,7 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
         }
         setRemaining([]);
       }
+      setRunIds(accRunIds);
       setReport({ ...acc });
     } catch (e) {
       setError(friendlyError(e));
@@ -314,9 +337,29 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
                   <p style={detailStyle}>
                     {report.tokensCreated} draft tokens, {report.tokensSkipped} tokens already present, {report.imagesStored} thumbnails stored.
                   </p>
-                  <Link to="/components/drafts" style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--primary)" }}>
-                    Review drafts
-                  </Link>
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <Link to="/components/drafts" style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--primary)" }}>
+                      Review drafts
+                    </Link>
+                    {runIds.length > 0 && (
+                      <button type="button" onClick={() => setConfirmDiscard(true)} disabled={busy} style={quietButton}>
+                        Discard this import
+                      </button>
+                    )}
+                  </div>
+                  {confirmDiscard && (
+                    <div className="p-3" style={{ border: "1px solid #FECACA", borderRadius: "var(--radius)", background: "#FEF2F2" }}>
+                      <p style={{ ...detailStyle, color: "#991B1B" }}>
+                        Discard every draft page and draft token from this import, including thumbnails? Published pages stay. This cannot be undone.
+                      </p>
+                      <div className="flex items-center gap-2 mt-2">
+                        <button type="button" onClick={() => setConfirmDiscard(false)} style={quietButton}>Cancel</button>
+                        <button type="button" onClick={() => void discardImport()} disabled={busy} style={quietButton}>
+                          {busy ? "Discarding…" : "Discard drafts"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </>
               )}
             </div>
