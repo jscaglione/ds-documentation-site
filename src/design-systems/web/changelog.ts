@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.9.0",
+    date: "Dec 15, 2026",
+    tag: "minor",
+    summary: "Editors can check Figma for changes and apply them without replacing page text.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Imported pages and the drafts list show In sync, Changes available, or Removed in Figma, plus the last check time.",
+          "Check for updates works for one component, the selection on Drafts, or a whole Figma file. A diff lists what would change.",
+          "Apply updates props, variants, metadata, and thumbnails. The page text is left as written. Published pages stay published.",
+          "A component or token that disappeared in Figma is marked Removed in Figma and is not deleted.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.8.0",
     date: "Dec 15, 2026",
     tag: "minor",

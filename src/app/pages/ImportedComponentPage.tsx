@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
+import { ResyncPanel, SyncBadge } from "../components/ResyncPanel";
 import {
   ComponentThumbnail,
   DocComponent,
@@ -167,6 +168,7 @@ export function ImportedComponentPage() {
               {component.status === "published" ? "Unpublish" : "Publish"}
             </button>
           )}
+          <SyncBadge status={component.syncStatus} checkedAt={component.lastCheckedAt} />
           {canEdit && component.status === "draft" && (
             <button type="button" onClick={() => setConfirmDiscard(true)} disabled={saving} style={quietButton}>
               Discard draft
@@ -185,6 +187,9 @@ export function ImportedComponentPage() {
           <p style={ledeStyle}>{description || "Imported from Figma. This page has no overview yet."}</p>
         )}
       </div>
+      {canEdit && component.figmaNodeId && (
+        <ResyncPanel componentIds={[component.id]} sourceId={component.figmaSourceId} />
+      )}
       {image?.url && (
         <img
           src={image.url}

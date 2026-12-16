@@ -417,6 +417,8 @@ export interface DocComponent {
   variants: unknown[];
   createdAt: string;
   updatedAt: string;
+  syncStatus: "unknown" | "in_sync" | "changes" | "removed" | null;
+  lastCheckedAt: string | null;
 }
 
 export type DocComponentLoad =
@@ -439,6 +441,8 @@ interface DocComponentRow {
   variants: unknown[] | null;
   created_at: string;
   updated_at: string;
+  sync_status?: DocComponent["syncStatus"];
+  last_checked_at?: string | null;
 }
 
 function mapDocComponent(row: DocComponentRow): DocComponent {
@@ -456,6 +460,8 @@ function mapDocComponent(row: DocComponentRow): DocComponent {
     variants: row.variants ?? [],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    syncStatus: row.sync_status ?? null,
+    lastCheckedAt: row.last_checked_at ?? null,
   };
 }
 
@@ -463,11 +469,16 @@ function mapDocComponent(row: DocComponentRow): DocComponent {
 export async function loadDocComponentBySlug(slug: string): Promise<DocComponentLoad> {
   if (!supabase) return { state: "unconfigured" };
 
-  const { data, error } = await supabase
+  const columns = "id, slug, name, display_name, status, published_at, figma_source_id, figma_node_id, content, props, variants, created_at, updated_at";
+  const full = await supabase
     .from("doc_components")
-    .select("id, slug, name, display_name, status, published_at, figma_source_id, figma_node_id, content, props, variants, created_at, updated_at")
+    .select(`${columns}, sync_status, last_checked_at`)
     .eq("slug", slug)
     .maybeSingle();
+  const missingColumn = full.error && /sync_status|last_checked_at|column/i.test(full.error.message);
+  const { data, error } = missingColumn
+    ? await supabase.from("doc_components").select(columns).eq("slug", slug).maybeSingle()
+    : full;
 
   if (error) {
     const missing = error.code === "PGRST205" || error.code === "42P01" || /doc_components/i.test(error.message);
@@ -586,6 +597,9 @@ export interface DraftComponentSummary {
   slug: string;
   displayName: string;
   importRunId: string | null;
+  sourceId: string | null;
+  syncStatus: DocComponent["syncStatus"];
+  lastCheckedAt: string | null;
 }
 
 export interface DraftTokenSummary {
@@ -600,10 +614,10 @@ export async function listDraftComponents(): Promise<DraftComponentSummary[]> {
   if (!supabase) return [];
   const full = await supabase
     .from("doc_components")
-    .select("id, slug, display_name, import_run_id")
+    .select("id, slug, display_name, import_run_id, figma_source_id, sync_status, last_checked_at")
     .eq("status", "draft")
     .order("display_name", { ascending: true });
-  const missingColumn = full.error && /import_run_id|column/i.test(full.error.message);
+  const missingColumn = full.error && /import_run_id|sync_status|column/i.test(full.error.message);
   const { data, error } = missingColumn
     ? await supabase.from("doc_components").select("id, slug, display_name").eq("status", "draft").order("display_name", { ascending: true })
     : full;
@@ -617,7 +631,58 @@ export async function listDraftComponents(): Promise<DraftComponentSummary[]> {
     slug: row.slug as string,
     displayName: row.display_name as string,
     importRunId: "import_run_id" in row ? (row.import_run_id as string | null) : null,
+    sourceId: "figma_source_id" in row ? (row.figma_source_id as string | null) : null,
+    syncStatus: "sync_status" in row ? (row.sync_status as DocComponent["syncStatus"]) : null,
+    lastCheckedAt: "last_checked_at" in row ? (row.last_checked_at as string | null) : null,
   }));
+}
+
+export interface ResyncChange {
+  field: string;
+  before: string;
+  after: string;
+  applies: boolean;
+}
+
+export interface ComponentResyncDiff {
+  id: string;
+  nodeId: string;
+  displayName: string;
+  syncStatus: "in_sync" | "changes" | "removed";
+  changes: ResyncChange[];
+}
+
+export interface TokenResyncDiff {
+  id: string;
+  name: string;
+  nodeId: string;
+  syncStatus: "in_sync" | "changes" | "removed";
+  changes: ResyncChange[];
+}
+
+export interface ResyncCheckResult {
+  components: ComponentResyncDiff[];
+  tokens: TokenResyncDiff[];
+  retryAfter: string | null;
+  remainingNodeIds: string[];
+}
+
+export function figmaResyncCheck(input: {
+  componentIds?: string[];
+  tokenIds?: string[];
+  sourceId?: string;
+}) {
+  return invoke<ResyncCheckResult>("figma-import", { action: "resync-check", ...input });
+}
+
+export function figmaResyncApply(input: {
+  components?: { id: string; fields: string[] }[];
+  tokens?: { id: string; fields: string[] }[];
+}) {
+  return invoke<{ applied: number; removed: number; retryAfter: string | null; remainingNodeIds: string[] }>(
+    "figma-import",
+    { action: "resync-apply", components: input.components, tokens: input.tokens },
+  );
 }
 
 export async function listDraftTokens(): Promise<DraftTokenSummary[]> {
