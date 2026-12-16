@@ -133,8 +133,8 @@ export function ComponentDraftsPage() {
           </button>
         </div>
       ))}
-      {error && <p style={{ color: "#991B1B", fontFamily: "var(--font-sans)", fontSize: "0.8125rem" }}>{error}</p>}
-      {notice && <p style={{ color: "#166534", fontFamily: "var(--font-sans)", fontSize: "0.8125rem" }}>{notice}</p>}
+      {error && <p style={{ color: "var(--danger-foreground)", fontFamily: "var(--font-sans)", fontSize: "0.8125rem" }}>{error}</p>}
+      {notice && <p style={{ color: "var(--success-foreground)", fontFamily: "var(--font-sans)", fontSize: "0.8125rem" }}>{notice}</p>}
       {canEdit && (
         <ResyncPanel
           componentIds={[...selectedComponents]}
@@ -214,7 +214,7 @@ function dangerButton(disabled: boolean): CSSProperties {
     fontFamily: "var(--font-sans)",
     fontSize: "0.75rem",
     fontWeight: 600,
-    color: disabled ? "var(--muted-foreground)" : "#991B1B",
+    color: disabled ? "var(--muted-foreground)" : "var(--danger-foreground)",
     background: "var(--card)",
     border: "1px solid #FECACA",
     borderRadius: "var(--radius)",
@@ -257,7 +257,7 @@ function primaryButton(disabled: boolean): CSSProperties {
     fontFamily: "var(--font-sans)",
     fontSize: "0.8125rem",
     fontWeight: 600,
-    color: "#fff",
+    color: "var(--primary-foreground)",
     background: disabled ? "var(--muted-foreground)" : "var(--primary)",
     border: "none",
     borderRadius: "var(--radius)",

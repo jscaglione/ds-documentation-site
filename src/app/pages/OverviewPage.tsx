@@ -112,13 +112,13 @@ export function OverviewPage() {
             className="inline-flex items-center gap-2 px-4 py-2 no-underline transition-all duration-150"
             style={{
               background: "var(--primary)",
-              color: "#fff",
+              color: "var(--primary-foreground)",
               borderRadius: "var(--radius)",
               fontFamily: "var(--font-sans)",
               fontSize: "0.875rem",
               fontWeight: 500,
             }}
-            onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = "#2034CC")}
+            onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = "var(--primary-hover)")}
             onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = "var(--primary)")}
           >
             Get started
@@ -286,8 +286,8 @@ export function OverviewPage() {
           {RECENT_UPDATES.map((update, i) => {
             const tagColors: Record<string, { bg: string; text: string }> = {
               New: { bg: "color-mix(in srgb, var(--primary) 10%, transparent)", text: "var(--primary)" },
-              Updated: { bg: "#E8F5EE", text: "#166534" },
-              Breaking: { bg: "#FEF2F2", text: "#991B1B" },
+              Updated: { bg: "var(--success-muted)", text: "var(--success-foreground)" },
+              Breaking: { bg: "var(--danger-muted)", text: "var(--danger-foreground)" },
             };
             const tc = tagColors[update.tag] || tagColors["Updated"];
             return (

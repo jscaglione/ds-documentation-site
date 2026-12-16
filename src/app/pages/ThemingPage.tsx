@@ -32,27 +32,34 @@ export function ThemingPage() {
 
       <DocSection
         id="dark-mode"
-        title="Dark mode"
-        description="Add a .dark block to define dark-mode overrides. Apply the dark class to the html element to activate."
+        title="Light and dark"
+        description="Semantic tokens are a light and a dark value. The used color-scheme picks one. Pin it with data-theme, or leave it on system and the page follows the device."
       >
         <CodeBlock
           language="css"
-          code={`.dark {
-  --background: #0D0D0D;
-  --foreground: #F5F5F5;
-  --card: #181818;
-  --border: rgba(255, 255, 255, 0.08);
-  --primary: #7C3AED;
-  --primary-foreground: #FFFFFF;
-  --muted: #242424;
-  --muted-foreground: #8A8A8A;
-}`}
+          code={`/* Primitives. A custom theme overrides these. */
+:root {
+  --ds-color-background-light: #F7F7F9;
+  --ds-color-background-dark: #12131A;
+  --background: light-dark(
+    var(--ds-color-background-light),
+    var(--ds-color-background-dark)
+  );
+  color-scheme: light dark;
+}
+
+/* Explicit choice. "system" keeps color-scheme: light dark. */
+:root[data-theme="dark"] { color-scheme: dark; }
+:root[data-theme="light"] { color-scheme: light; }`}
         />
         <div style={{ marginTop: "16px" }}>
           <CodeBlock
-            language="tsx"
-            code={`// Toggle dark mode
-document.documentElement.classList.toggle("dark");`}
+            language="html"
+            code={`<html data-theme="system">
+  <head>
+    <meta name="color-scheme" content="light dark">
+  </head>
+</html>`}
           />
         </div>
       </DocSection>
@@ -117,7 +124,7 @@ document.documentElement.classList.toggle("dark");`}
                 { token: "--card", default: "#FFFFFF", usage: "Surface / card background" },
                 { token: "--foreground", default: "#0E0F16", usage: "Primary text" },
                 { token: "--muted-foreground", default: "#636474", usage: "Secondary text, labels" },
-                { token: "--border", default: "rgba(14,15,22,0.08)", usage: "Dividers, input borders" },
+                { token: "--border", default: "light #81828B / dark #787A88", usage: "Dividers and control boundaries" },
                 { token: "--radius", default: "0.25rem", usage: "Base border radius" },
                 { token: "--font-sans", default: "'Plus Jakarta Sans'", usage: "UI text family" },
                 { token: "--font-mono", default: "'JetBrains Mono'", usage: "Code, labels, tabular data" },

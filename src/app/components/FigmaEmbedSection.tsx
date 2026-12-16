@@ -390,7 +390,7 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
             onClick={() => removeFigmaBlock(block.id)}
             title="Remove this Figma import"
             style={{ width: "22px", height: "22px", display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid var(--border)", borderRadius: "var(--radius)", cursor: "pointer", color: "var(--muted-foreground)", flexShrink: 0, transition: "all 0.1s" }}
-            onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "#FEE2E2"; el.style.borderColor = "#D4183D"; el.style.color = "#D4183D"; }}
+            onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "var(--danger-muted)"; el.style.borderColor = "var(--destructive)"; el.style.color = "var(--destructive)"; }}
             onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "none"; el.style.borderColor = "var(--border)"; el.style.color = "var(--muted-foreground)"; }}
           >
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -488,7 +488,7 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
                         transition: "all 0.1s",
                         background: selected[prop.name] === opt ? "var(--primary)" : "var(--background)",
                         borderColor: selected[prop.name] === opt ? "var(--primary)" : "var(--border)",
-                        color: selected[prop.name] === opt ? "#fff" : "var(--foreground)",
+                        color: selected[prop.name] === opt ? "var(--primary-foreground)" : "var(--foreground)",
                       }}
                     >
                       {opt}
@@ -599,7 +599,7 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
 const PROP_TYPE_COLORS: Record<string, { bg: string; fg: string }> = {
   VARIANT:       { bg: "color-mix(in srgb,var(--primary) 10%,transparent)", fg: "var(--primary)" },
   BOOLEAN:       { bg: "#FEF3C7", fg: "#92400E" },
-  TEXT:          { bg: "#DCFCE7", fg: "#166534" },
+  TEXT:          { bg: "var(--success-muted)", fg: "var(--success-foreground)" },
   INSTANCE_SWAP: { bg: "#F3E8FF", fg: "#6B21A8" },
 };
 
@@ -657,7 +657,7 @@ function EmbedIframe({ block }: { block: FigmaBlock }) {
         {isEditing && (
           <button onClick={() => removeFigmaBlock(block.id)}
             style={{ width: "22px", height: "22px", display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid var(--border)", borderRadius: "var(--radius)", cursor: "pointer", color: "var(--muted-foreground)", flexShrink: 0, transition: "all 0.1s" }}
-            onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "#FEE2E2"; el.style.borderColor = "#D4183D"; el.style.color = "#D4183D"; }}
+            onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "var(--danger-muted)"; el.style.borderColor = "var(--destructive)"; el.style.color = "var(--destructive)"; }}
             onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "none"; el.style.borderColor = "var(--border)"; el.style.color = "var(--muted-foreground)"; }}
           >
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
@@ -712,7 +712,7 @@ function FetchStatePanel({ block }: { block: FigmaBlock }) {
   if (block.fetchState === "error") {
     return (
       <div className="mt-3 px-4 py-3" style={{ border: "1px solid #FECACA", borderRadius: "var(--radius)", background: "#FFF5F5" }}>
-        <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "#991B1B", margin: "0 0 4px" }}>Could not fetch component data</p>
+        <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "var(--danger-foreground)", margin: "0 0 4px" }}>Could not fetch component data</p>
         <p style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "#B91C1C", margin: "0 0 8px" }}>{block.fetchError}</p>
         {isEditing && (
           <button onClick={() => updateFigmaBlock(block.id, { fetchState: undefined })}
@@ -803,12 +803,12 @@ function AiDocSection({ block }: { block: FigmaBlock }) {
           <button
             onClick={generate}
             disabled={generating}
-                onMouseEnter={e => { if (!generating) (e.currentTarget as HTMLElement).style.background = "#2034CC"; }}
+                onMouseEnter={e => { if (!generating) (e.currentTarget as HTMLElement).style.background = "var(--primary-hover)"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = generating ? "var(--muted-foreground)" : "var(--primary)"; }}
-                style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 500, color: "#fff", background: generating ? "var(--muted-foreground)" : "var(--primary)", border: "none", borderRadius: "var(--radius)", cursor: generating ? "default" : "pointer", padding: "6px 16px", display: "flex", alignItems: "center", gap: "6px", flexShrink: 0, transition: "background 0.15s" }}
+                style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 500, color: "var(--primary-foreground)", background: generating ? "var(--muted-foreground)" : "var(--primary)", border: "none", borderRadius: "var(--radius)", cursor: generating ? "default" : "pointer", padding: "6px 16px", display: "flex", alignItems: "center", gap: "6px", flexShrink: 0, transition: "background 0.15s" }}
               >
                 {generating ? (
-                  <><Spinner size={12} color="#fff" /> Generating…</>
+                  <><Spinner size={12} color="var(--primary-foreground)" /> Generating…</>
                 ) : hasContent ? (
                   <>
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -850,7 +850,7 @@ function AiDocSection({ block }: { block: FigmaBlock }) {
 
       {genError && (
         <div className="px-4 py-3" style={{ border: "1px solid #FECACA", borderRadius: "var(--radius)", background: "#FFF5F5" }}>
-          <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "#991B1B", margin: "0 0 2px" }}>
+          <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "var(--danger-foreground)", margin: "0 0 2px" }}>
             Generation failed
           </p>
           <p style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "#B91C1C", margin: 0 }}>
@@ -1010,14 +1010,14 @@ function FigmaImportBar({ pageId }: { pageId: string }) {
           style={{ flex: 1, fontFamily: "var(--font-mono)", fontSize: "0.8125rem", background: "none", border: "none", outline: "none", color: "var(--foreground)" }}
         />
         <button onClick={() => doImport()}
-          style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "#fff", background: url ? "var(--primary)" : "var(--muted-foreground)", border: "none", borderRadius: "var(--radius)", padding: "5px 14px", cursor: url ? "pointer" : "default", whiteSpace: "nowrap", flexShrink: 0, transition: "background 0.15s" }}
-          onMouseEnter={e => { if (url) (e.currentTarget as HTMLElement).style.background = "#2034CC"; }}
+          style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "var(--primary-foreground)", background: url ? "var(--primary)" : "var(--muted-foreground)", border: "none", borderRadius: "var(--radius)", padding: "5px 14px", cursor: url ? "pointer" : "default", whiteSpace: "nowrap", flexShrink: 0, transition: "background 0.15s" }}
+          onMouseEnter={e => { if (url) (e.currentTarget as HTMLElement).style.background = "var(--primary-hover)"; }}
           onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = url ? "var(--primary)" : "var(--muted-foreground)"; }}
         >
           Import
         </button>
       </div>
-      {error && <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "#D4183D", margin: "6px 0 0" }}>{error}</p>}
+      {error && <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--destructive)", margin: "6px 0 0" }}>{error}</p>}
       <div className="flex items-center justify-between mt-2">
         <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", color: "var(--muted-foreground)", margin: 0 }}>
           File must be <strong>Anyone with the link can view</strong>.

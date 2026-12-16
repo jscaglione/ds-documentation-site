@@ -348,8 +348,8 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
                     )}
                   </div>
                   {confirmDiscard && (
-                    <div className="p-3" style={{ border: "1px solid #FECACA", borderRadius: "var(--radius)", background: "#FEF2F2" }}>
-                      <p style={{ ...detailStyle, color: "#991B1B" }}>
+                    <div className="p-3" style={{ border: "1px solid var(--danger-foreground)", borderRadius: "var(--radius)", background: "var(--danger-muted)" }}>
+                      <p style={{ ...detailStyle, color: "var(--danger-foreground)" }}>
                         Discard every draft page and draft token from this import, including thumbnails? Published pages stay. This cannot be undone.
                       </p>
                       <div className="flex items-center gap-2 mt-2">
@@ -366,7 +366,7 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
           )}
 
           {error && (
-            <p role="alert" style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "#991B1B", margin: "12px 0 0" }}>
+            <p role="alert" style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--danger-foreground)", margin: "12px 0 0" }}>
               {error}
             </p>
           )}
@@ -578,7 +578,7 @@ function primaryButton(disabled: boolean): React.CSSProperties {
     fontFamily: "var(--font-sans)",
     fontSize: "0.8125rem",
     fontWeight: 600,
-    color: "#fff",
+    color: "var(--primary-foreground)",
     background: disabled ? "var(--muted-foreground)" : "var(--primary)",
     border: "none",
     borderRadius: "var(--radius)",

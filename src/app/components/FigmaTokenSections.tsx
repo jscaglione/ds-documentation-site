@@ -201,7 +201,7 @@ function TokenTitle({ name, draft, removed, mode }: { name: string; draft: boole
     <div className="flex items-center gap-2 flex-wrap" style={{ marginBottom: "4px" }}>
       <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 500, color: "var(--foreground)" }}>{name}</span>
       {draft && <Badge label="Draft" color="#9A3412" background="#FFF7ED" />}
-      {removed && <Badge label="Removed in Figma" color="#991B1B" background="#FEF2F2" />}
+      {removed && <Badge label="Removed in Figma" color="var(--danger-foreground)" background="var(--danger-muted)" />}
       {mode && <Badge label={mode} color="var(--muted-foreground)" background="var(--muted)" />}
     </div>
   );
