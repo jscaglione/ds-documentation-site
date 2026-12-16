@@ -155,23 +155,56 @@ function contrast(a: string, b: string) {
 
 function tokenMap(css: string) {
   const map = new Map<string, string>();
-  for (const match of css.matchAll(/(--[\w-]+):\s*(#[0-9A-Fa-f]{6})\s*;/g)) {
-    map.set(match[1], match[2].toUpperCase());
+  for (const match of css.matchAll(/(--[\w-]+):\s*(#[0-9A-Fa-f]{6}|rgba\([^)]+\))\s*;/g)) {
+    map.set(match[1], match[2]);
   }
   return map;
+}
+
+function hexChannels(hex: string) {
+  const value = hex.replace("#", "");
+  return [
+    Number.parseInt(value.slice(0, 2), 16),
+    Number.parseInt(value.slice(2, 4), 16),
+    Number.parseInt(value.slice(4, 6), 16),
+  ];
+}
+
+/** Opaque hex, or an rgba hairline composited onto the surface behind it. */
+function flatten(color: string, against: string) {
+  if (color.startsWith("#")) return color.toUpperCase();
+  const match = color.match(/rgba\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\)/);
+  if (!match) throw new Error(`unparsed color ${color}`);
+  const alpha = Number(match[4]);
+  const ink = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const bg = hexChannels(against);
+  const mixed = ink.map((channel, index) => Math.round(channel * alpha + bg[index] * (1 - alpha)));
+  return `#${mixed.map(channel => channel.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
 }
 
 describe("theme contrast", () => {
   const css = readFileSync(new URL("../../styles/theme.css", import.meta.url), "utf8");
   const colors = tokenMap(css);
 
+  function resolved(token: string, against?: string) {
+    const raw = colors.get(token);
+    expect(raw, token).toBeTruthy();
+    return flatten(raw!, against ?? "#000000");
+  }
+
   function pair(name: string, fg: string, bg: string, minimum: number) {
-    const foreground = colors.get(fg);
-    const background = colors.get(bg);
-    expect(foreground, fg).toBeTruthy();
-    expect(background, bg).toBeTruthy();
-    const ratio = contrast(foreground!, background!);
+    const background = resolved(bg);
+    const foreground = resolved(fg, background);
+    const ratio = contrast(foreground, background);
     expect(ratio, `${name}: ${fg} ${foreground} on ${bg} ${background} = ${ratio.toFixed(2)}`).toBeGreaterThanOrEqual(minimum);
+  }
+
+  function hairline(name: string, fg: string, bg: string) {
+    const background = resolved(bg);
+    const foreground = resolved(fg, background);
+    const ratio = contrast(foreground, background);
+    expect(ratio, `${name}: ${fg} ${foreground} on ${bg} ${background} = ${ratio.toFixed(2)}`).toBeGreaterThan(1.05);
+    expect(ratio, `${name} stays a hairline`).toBeLessThan(1.4);
   }
 
   const surfaces = [
@@ -193,7 +226,8 @@ describe("theme contrast", () => {
         pair(`${mode} muted-foreground/${surface}`, tone("muted-foreground"), tone(surface), 4.5);
         pair(`${mode} primary/${surface}`, tone("primary"), tone(surface), 4.5);
         pair(`${mode} destructive/${surface}`, tone("destructive"), tone(surface), 4.5);
-        pair(`${mode} border/${surface}`, tone("border"), tone(surface), 3);
+        pair(`${mode} border-strong/${surface}`, tone("border-strong"), tone(surface), 3);
+        hairline(`${mode} border/${surface}`, tone("border"), tone(surface));
         pair(`${mode} ring/${surface}`, tone("ring"), tone(surface), 3);
       }
       pair(`${mode} primary button`, tone("primary-foreground"), tone("primary"), 4.5);
@@ -211,7 +245,7 @@ describe("theme contrast", () => {
       pair(`${mode} switch`, tone("switch-background"), tone("background"), 3);
       pair(`${mode} scrollbar`, tone("scrollbar-thumb"), tone("scrollbar-track"), 3);
       pair(`${mode} scrollbar on page`, tone("scrollbar-thumb"), tone("background"), 3);
-      pair(`${mode} sidebar border`, tone("sidebar-border"), tone("sidebar"), 3);
+      hairline(`${mode} sidebar border`, tone("sidebar-border"), tone("sidebar"));
       for (const chart of ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"]) {
         pair(`${mode} ${chart}/background`, tone(chart), tone("background"), 3);
         pair(`${mode} ${chart}/card`, tone(chart), tone("card"), 3);
@@ -221,11 +255,11 @@ describe("theme contrast", () => {
     pair("code text", "--code-foreground", "--code-background", 4.5);
     pair("code muted", "--code-muted", "--code-background", 4.5);
     pair("code success", "--code-success", "--code-background", 4.5);
-    pair("code border", "--code-border", "--code-background", 3);
+    hairline("code border", "--code-border", "--code-background");
   });
 
   it("maps semantic tokens through light-dark so a custom theme can override either half", () => {
-    for (const name of ["background", "foreground", "primary", "primary-foreground", "border", "ring", "muted-foreground"]) {
+    for (const name of ["background", "foreground", "primary", "primary-foreground", "border", "border-strong", "ring", "muted-foreground"]) {
       expect(css).toContain(
         `--${name}: light-dark(var(--ds-color-${name}-light), var(--ds-color-${name}-dark));`,
       );

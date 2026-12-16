@@ -7,7 +7,7 @@ export const authInputStyle: React.CSSProperties = {
   fontFamily: "var(--font-sans)",
   fontSize: "0.875rem",
   padding: "9px 11px",
-  border: "1px solid var(--border)",
+  border: "1px solid var(--border-strong)",
   borderRadius: "var(--radius)",
   background: "var(--card)",
   color: "var(--foreground)",

@@ -78,7 +78,7 @@ function DeleteButton({ onClick, title }: { onClick: () => void; title: string }
         alignItems: "center",
         justifyContent: "center",
         background: "none",
-        border: "1px solid var(--border)",
+        border: "1px solid var(--border-strong)",
         borderRadius: "2px",
         cursor: "pointer",
         flexShrink: 0,
@@ -95,7 +95,7 @@ function DeleteButton({ onClick, title }: { onClick: () => void; title: string }
       onMouseLeave={e => {
         const el = e.currentTarget as HTMLElement;
         el.style.background = "none";
-        el.style.borderColor = "var(--border)";
+        el.style.borderColor = "var(--border-strong)";
         el.style.color = "var(--muted-foreground)";
       }}
     >
@@ -469,7 +469,7 @@ export function Sidebar({
         <div className="md:hidden px-3 py-2 border-b" style={{ borderColor: "var(--sidebar-border)" }}>
           <div
             className="flex items-center gap-2 px-2.5 min-h-11"
-            style={{ background: "var(--muted)", borderRadius: "var(--radius)" }}
+            style={{ background: "var(--muted)", border: "1px solid var(--border-strong)", borderRadius: "var(--radius)" }}
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ color: "var(--muted-foreground)" }}>
               <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />

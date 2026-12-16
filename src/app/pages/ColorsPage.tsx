@@ -17,6 +17,7 @@ const SEMANTIC_COLORS: { group: string; swatches: ColorSwatch[] }[] = [
       { name: "Foreground", token: "--foreground", value: "var(--foreground)" },
       { name: "Card", token: "--card", value: "var(--card)", textDark: true },
       { name: "Border", token: "--border", value: "var(--border)", textDark: true },
+      { name: "Border strong", token: "--border-strong", value: "var(--border-strong)", textDark: true },
     ],
   },
   {

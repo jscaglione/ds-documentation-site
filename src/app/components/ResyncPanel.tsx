@@ -182,7 +182,7 @@ const quiet: CSSProperties = {
   fontWeight: 600,
   color: "var(--foreground)",
   background: "var(--card)",
-  border: "1px solid var(--border)",
+  border: "1px solid var(--border-strong)",
   borderRadius: "var(--radius)",
   padding: "5px 10px",
   cursor: "pointer",

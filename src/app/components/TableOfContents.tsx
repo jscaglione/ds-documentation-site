@@ -149,7 +149,7 @@ export function TableOfContents() {
                         alignItems: "center",
                         justifyContent: "center",
                         background: "none",
-                        border: "1px solid var(--border)",
+                        border: "1px solid var(--border-strong)",
                         borderRadius: "2px",
                         cursor: "pointer",
                         flexShrink: 0,
@@ -166,7 +166,7 @@ export function TableOfContents() {
                       onMouseLeave={e => {
                         const el = e.currentTarget as HTMLElement;
                         el.style.background = "none";
-                        el.style.borderColor = "var(--border)";
+                        el.style.borderColor = "var(--border-strong)";
                         el.style.color = "var(--muted-foreground)";
                       }}
                     >
