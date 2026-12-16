@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.13.0",
+    date: "Dec 16, 2026",
+    tag: "minor",
+    summary: "The Figma token is stored in Vault, and the Figma functions only accept this site and local dev.",
+    changes: [
+      {
+        type: "changed",
+        items: [
+          "Saving a Figma token in Settings writes it to Supabase Vault. The credentials row keeps the last four characters and no longer stores the token itself.",
+          "figma-proxy and figma-import still read that token on the server. Test token still calls Figma and shows the handle and email.",
+          "Those two functions accept https://jamesscaglione.com, plus localhost and 127.0.0.1 on the Vite dev port (5173) and preview port (4173). Other origins are refused.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.12.1",
     date: "Dec 16, 2026",
     tag: "patch",
