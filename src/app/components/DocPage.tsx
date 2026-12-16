@@ -17,10 +17,10 @@ interface DocPageProps {
 export function DocPage({ pageId, title, description, status, sourceLink, children }: DocPageProps) {
   const { pathname } = useLocation();
   const statusColors: Record<string, { bg: string; text: string }> = {
-    stable: { bg: "#E8F5EE", text: "#166534" },
-    beta: { bg: "#FFF7ED", text: "#9A3412" },
-    deprecated: { bg: "#FEF2F2", text: "#991B1B" },
-    new: { bg: "color-mix(in srgb, var(--primary) 10%, transparent)", text: "var(--primary)" },
+    stable: { bg: "var(--success-muted)", text: "var(--success-foreground)" },
+    beta: { bg: "var(--warning-muted)", text: "var(--warning-foreground)" },
+    deprecated: { bg: "var(--danger-muted)", text: "var(--danger-foreground)" },
+    new: { bg: "var(--info-muted)", text: "var(--info-foreground)" },
   };
   const statusStyle = status ? statusColors[status] : null;
 
@@ -184,7 +184,7 @@ export function PreviewBox({ children, label, dark }: PreviewBoxProps) {
       <div
         className="flex flex-col items-center justify-center gap-4 p-8 md:flex-row md:flex-wrap"
         style={{
-          background: dark ? "#0E0F16" : "var(--card)",
+          background: dark ? "var(--code-background)" : "var(--card)",
           border: "1px solid var(--border)",
           borderRadius: label ? `0 0 var(--radius) var(--radius)` : "var(--radius)",
           minHeight: "120px",
@@ -217,9 +217,10 @@ export function CodeBlock({ code, language = "tsx" }: CodeBlockProps) {
     <div
       className="relative group"
       style={{
-        background: "#0E0F16",
+        background: "var(--code-background)",
+        colorScheme: "dark",
         borderRadius: "var(--radius)",
-        border: "1px solid rgba(255,255,255,0.06)",
+        border: "1px solid var(--code-border)",
         overflow: "hidden",
         maxWidth: "100%",
         minWidth: 0,
@@ -228,13 +229,13 @@ export function CodeBlock({ code, language = "tsx" }: CodeBlockProps) {
       {/* Header */}
       <div
         className="flex items-center justify-between px-4 py-2.5"
-        style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}
+        style={{ borderBottom: "1px solid var(--code-border)" }}
       >
         <span
           style={{
             fontFamily: "var(--font-mono)",
             fontSize: "0.6875rem",
-            color: "rgba(255,255,255,0.3)",
+            color: "var(--code-muted)",
             textTransform: "uppercase",
             letterSpacing: "0.08em",
           }}
@@ -247,15 +248,15 @@ export function CodeBlock({ code, language = "tsx" }: CodeBlockProps) {
           style={{
             fontFamily: "var(--font-mono)",
             fontSize: "0.6875rem",
-            color: copied ? "#0EA875" : "rgba(255,255,255,0.4)",
-            background: "rgba(255,255,255,0.05)",
+            color: copied ? "var(--code-success)" : "var(--code-muted)",
+            background: "color-mix(in srgb, var(--code-foreground) 8%, transparent)",
             border: "none",
             borderRadius: "var(--radius)",
             cursor: "pointer",
           }}
-          onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.8)")}
+          onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "var(--code-foreground)")}
           onMouseLeave={e => {
-            if (!copied) (e.currentTarget as HTMLElement).style.color = "rgba(255,255,255,0.4)";
+            if (!copied) (e.currentTarget as HTMLElement).style.color = "var(--code-muted)";
           }}
         >
           {copied ? "Copied!" : "Copy"}
@@ -267,7 +268,7 @@ export function CodeBlock({ code, language = "tsx" }: CodeBlockProps) {
           fontFamily: "var(--font-mono)",
           fontSize: "0.8125rem",
           lineHeight: "1.7",
-          color: "#C8D0E0",
+          color: "var(--code-foreground)",
           maxWidth: "100%",
         }}
       >
@@ -343,7 +344,7 @@ export function PropsTable({ rows }: PropsTableProps) {
                   {row.prop}
                 </code>
                 {row.required && (
-                  <span style={{ color: "#D4183D", marginLeft: "4px", fontSize: "0.75rem" }}>*</span>
+                  <span style={{ color: "var(--destructive)", marginLeft: "4px", fontSize: "0.75rem" }}>*</span>
                 )}
               </td>
               <td style={{ padding: "10px 16px" }}>

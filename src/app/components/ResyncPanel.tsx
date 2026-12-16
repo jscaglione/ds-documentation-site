@@ -8,9 +8,9 @@ import {
 
 const BADGE: Record<string, { label: string; color: string; bg: string }> = {
   unknown: { label: "Not checked", color: "var(--muted-foreground)", bg: "var(--muted)" },
-  in_sync: { label: "In sync", color: "#166534", bg: "#DCFCE7" },
-  changes: { label: "Changes available", color: "#9A3412", bg: "#FFF7ED" },
-  removed: { label: "Removed in Figma", color: "#991B1B", bg: "#FEF2F2" },
+  in_sync: { label: "In sync", color: "var(--success-foreground)", bg: "var(--success-muted)" },
+  changes: { label: "Changes available", color: "var(--warning-foreground)", bg: "var(--warning-muted)" },
+  removed: { label: "Removed in Figma", color: "var(--danger-foreground)", bg: "var(--danger-muted)" },
 };
 
 export function SyncBadge({ status, checkedAt }: { status: string | null; checkedAt?: string | null }) {
@@ -113,8 +113,8 @@ export function ResyncPanel({
           </button>
         )}
       </div>
-      {error && <p style={{ ...note, color: "#991B1B" }}>{error}</p>}
-      {notice && <p style={{ ...note, color: "#166534" }}>{notice}</p>}
+      {error && <p style={{ ...note, color: "var(--danger-foreground)" }}>{error}</p>}
+      {notice && <p style={{ ...note, color: "var(--success-foreground)" }}>{notice}</p>}
       {components && tokens && (
         <div className="flex flex-col gap-3">
           {components.map(row => (

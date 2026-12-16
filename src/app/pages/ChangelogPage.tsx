@@ -2,18 +2,18 @@ import { DocPage } from "../components/DocPage";
 import type { ChangelogEntry } from "../../design-systems/types";
 
 const TYPE_LABELS: Record<string, { label: string; color: string; bg: string }> = {
-  added: { label: "Added", color: "#166534", bg: "#E8F5EE" },
-  changed: { label: "Changed", color: "#1D4ED8", bg: "#EFF3FF" },
-  fixed: { label: "Fixed", color: "#6B21A8", bg: "#F5F0FF" },
-  deprecated: { label: "Deprecated", color: "#9A3412", bg: "#FFF7ED" },
-  removed: { label: "Removed", color: "#991B1B", bg: "#FEF2F2" },
-  breaking: { label: "Breaking", color: "#7F1D1D", bg: "#FEE2E2" },
+  added: { label: "Added", color: "var(--success-foreground)", bg: "var(--success-muted)" },
+  changed: { label: "Changed", color: "var(--info-foreground)", bg: "var(--info-muted)" },
+  fixed: { label: "Fixed", color: "var(--highlight-foreground)", bg: "var(--highlight-muted)" },
+  deprecated: { label: "Deprecated", color: "var(--warning-foreground)", bg: "var(--warning-muted)" },
+  removed: { label: "Removed", color: "var(--danger-foreground)", bg: "var(--danger-muted)" },
+  breaking: { label: "Breaking", color: "var(--danger-foreground)", bg: "var(--danger-muted)" },
 };
 
 const TAG_STYLES: Record<string, { color: string; bg: string }> = {
-  major: { color: "#7F1D1D", bg: "#FEE2E2" },
-  minor: { color: "#1E3A6E", bg: "#DBEAFE" },
-  patch: { color: "#166534", bg: "#DCFCE7" },
+  major: { color: "var(--danger-foreground)", bg: "var(--danger-muted)" },
+  minor: { color: "var(--info-foreground)", bg: "var(--info-muted)" },
+  patch: { color: "var(--success-foreground)", bg: "var(--success-muted)" },
 };
 
 export function ChangelogPage({

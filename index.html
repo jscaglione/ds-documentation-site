@@ -1,22 +1,36 @@
-
-  <!DOCTYPE html>
-  <html lang="en">
-    <head>
-      
-      <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-      <title>Documentation site layout</title>
-      <meta name="description" content="Organize and showcase design system components with intuitive navigation and table of contents for seamless documentation and team collaboration." />
-      <meta name="robots" content="noindex, nofollow" />
-      <style>html, body { height: 100%; margin: 0; } #root { height: 100%; }</style>
-      
-    </head>
-
-    <body>
-      
-      <div id="root"></div>
-      <script type="module" src="/src/main.tsx"></script>
-      
-    </body>
-  </html>
-  
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Documentation site layout</title>
+    <meta name="description" content="Organize and showcase design system components with intuitive navigation and table of contents for seamless documentation and team collaboration." />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      (function () {
+        try {
+          var stored = localStorage.getItem("ds-color-scheme");
+          var theme = stored === "light" || stored === "dark" ? stored : "system";
+          document.documentElement.setAttribute("data-theme", theme);
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) meta.setAttribute("content", theme === "system" ? "light dark" : theme);
+        } catch (e) {}
+      })();
+    </script>
+    <style>
+      html { color-scheme: light dark; background: #F7F7F9; color: #0E0F16; }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme="light"]) { color-scheme: dark; background: #12131A; color: #F4F5F8; }
+      }
+      html[data-theme="dark"] { color-scheme: dark; background: #12131A; color: #F4F5F8; }
+      html[data-theme="light"] { color-scheme: light; background: #F7F7F9; color: #0E0F16; }
+      html, body { height: 100%; margin: 0; }
+      #root { height: 100%; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

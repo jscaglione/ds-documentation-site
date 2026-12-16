@@ -2,7 +2,7 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
-    version: "2.13.1",
+    version: "2.14.1",
     date: "Dec 16, 2026",
     tag: "patch",
     summary: "Coding agents use Modern Web Guidance 1.0.5 for HTML, CSS, and client-side JavaScript, with telemetry off.",
@@ -14,6 +14,22 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
           "Skill commands are pinned to modern-web-guidance@1.0.5. The pin is deliberate and is bumped on purpose when the skill is updated.",
           "Telemetry is off in .mwgrc.",
           "CLAUDE.md tells coding agents to use the Modern Web Guidance skill for HTML, CSS, and client-side JavaScript.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "2.14.0",
+    date: "Dec 16, 2026",
+    tag: "minor",
+    summary: "The docs follow light or dark mode, and a choice in Settings or the sidebar is remembered in this browser.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Appearance in Settings, and the same control at the bottom of the docs sidebar: Light, Dark, or System. System is the default and follows the device, including when the device changes.",
+          "The choice is stored in this browser. A small script in the page head applies it before the first paint, and scrollbars and form controls follow the same scheme.",
+          "Color tokens are a light and a dark value behind the existing names (--background, --foreground, --primary, and the rest). A custom theme can override those values later.",
         ],
       },
     ],

@@ -2,8 +2,9 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { Link } from "react-router";
 import {
   Users, Key, ChevronRight, Plus, Pencil, Trash2,
-  Check, X, Shield, RefreshCw, Loader2,
+  Check, X, Shield, RefreshCw, Loader2, Sun,
 } from "lucide-react";
+import { ThemeControl } from "../components/ThemeControl";
 import {
   listProfiles, updateProfile, inviteUser, deleteUser,
   listCredentials, setCredential, revokeCredential, createCredential, deleteCredential,
@@ -18,7 +19,7 @@ import { isHttpStorybookUrl, normalizeStorybookUrl } from "../lib/storybook";
 
 const ROLE_CONFIG: Record<UserRole, { label: string; bg: string; fg: string }> = {
   admin:  { label: "Admin",  bg: "color-mix(in srgb,var(--primary) 10%,transparent)", fg: "var(--primary)" },
-  editor: { label: "Editor", bg: "#FEF3C7", fg: "#92400E" },
+  editor: { label: "Editor", bg: "var(--warning-muted)", fg: "var(--warning-foreground)" },
   viewer: { label: "Viewer", bg: "var(--muted)", fg: "var(--muted-foreground)" },
 };
 
@@ -45,14 +46,14 @@ function ErrorBanner({ message, onDismiss }: { message: string; onDismiss: () =>
   return (
     <div
       className="flex items-start gap-3 p-3 mb-4"
-      style={{ background: "#FEF2F2", border: "1px solid #FECACA", borderRadius: "var(--radius)" }}
+      style={{ background: "var(--danger-muted)", border: "1px solid var(--danger-foreground)", borderRadius: "var(--radius)" }}
     >
-      <p style={{ flex: 1, fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "#991B1B", margin: 0, lineHeight: 1.5 }}>
+      <p style={{ flex: 1, fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--danger-foreground)", margin: 0, lineHeight: 1.5 }}>
         {message}
       </p>
       <button
         onClick={onDismiss}
-        style={{ background: "none", border: "none", cursor: "pointer", color: "#991B1B", padding: 0, lineHeight: 0 }}
+        style={{ background: "none", border: "none", cursor: "pointer", color: "var(--danger-foreground)", padding: 0, lineHeight: 0 }}
       >
         <X size={13} />
       </button>
@@ -205,8 +206,8 @@ function UsersTab() {
         <button
           onClick={() => { setAdding(true); setTimeout(() => addNameRef.current?.focus(), 50); }}
           className="flex items-center gap-1.5 px-3 h-9"
-          style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 500, color: "#fff", background: "var(--primary)", border: "none", borderRadius: "var(--radius)", cursor: "pointer", flexShrink: 0 }}
-          onMouseEnter={e => (e.currentTarget.style.background = "#2034CC")}
+          style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 500, color: "var(--primary-foreground)", background: "var(--primary)", border: "none", borderRadius: "var(--radius)", cursor: "pointer", flexShrink: 0 }}
+          onMouseEnter={e => (e.currentTarget.style.background = "var(--primary-hover)")}
           onMouseLeave={e => (e.currentTarget.style.background = "var(--primary)")}
         >
           <Plus size={14} /> Invite user
@@ -300,7 +301,7 @@ function UsersTab() {
                     <button
                       onClick={() => void commitEdit(user.id)}
                       title="Save"
-                      style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", background: "#DCFCE7", border: "none", borderRadius: "var(--radius)", cursor: "pointer", color: "#166534" }}
+                      style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", background: "var(--success-muted)", border: "none", borderRadius: "var(--radius)", cursor: "pointer", color: "var(--success-foreground)" }}
                     >
                       <Check size={13} />
                     </button>
@@ -316,7 +317,7 @@ function UsersTab() {
                   <>
                     <button
                       onClick={() => void removeUser(user.id)}
-                      style={{ padding: "3px 8px", fontFamily: "var(--font-sans)", fontSize: "0.6875rem", fontWeight: 600, color: "#fff", background: "#D4183D", border: "none", borderRadius: "var(--radius)", cursor: "pointer" }}
+                      style={{ padding: "3px 8px", fontFamily: "var(--font-sans)", fontSize: "0.6875rem", fontWeight: 600, color: "var(--destructive-foreground)", background: "var(--destructive)", border: "none", borderRadius: "var(--radius)", cursor: "pointer" }}
                     >
                       Delete
                     </button>
@@ -343,7 +344,7 @@ function UsersTab() {
                       disabled={isSelf}
                       title={isSelf ? "You cannot delete your own account" : "Delete"}
                       style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid var(--border)", borderRadius: "var(--radius)", cursor: isSelf ? "default" : "pointer", color: "var(--muted-foreground)", opacity: isSelf ? 0.4 : 1, transition: "all 0.1s" }}
-                      onMouseEnter={e => { if (isSelf) return; const el = e.currentTarget as HTMLElement; el.style.background = "#FEE2E2"; el.style.borderColor = "#D4183D"; el.style.color = "#D4183D"; }}
+                      onMouseEnter={e => { if (isSelf) return; const el = e.currentTarget as HTMLElement; el.style.background = "var(--danger-muted)"; el.style.borderColor = "var(--destructive)"; el.style.color = "var(--destructive)"; }}
                       onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "none"; el.style.borderColor = "var(--border)"; el.style.color = "var(--muted-foreground)"; }}
                     >
                       <Trash2 size={12} />
@@ -394,7 +395,7 @@ function UsersTab() {
                 onClick={() => void addUser()}
                 disabled={!newDraft.email.trim() || busy}
                 title="Send invitation"
-                style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", background: newDraft.email ? "#DCFCE7" : "var(--muted)", border: "none", borderRadius: "var(--radius)", cursor: newDraft.email ? "pointer" : "default", color: newDraft.email ? "#166534" : "var(--muted-foreground)" }}
+                style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", background: newDraft.email ? "var(--success-muted)" : "var(--muted)", border: "none", borderRadius: "var(--radius)", cursor: newDraft.email ? "pointer" : "default", color: newDraft.email ? "var(--success-foreground)" : "var(--muted-foreground)" }}
               >
                 <Check size={13} />
               </button>
@@ -507,8 +508,8 @@ function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke
               fontFamily: "var(--font-mono)", fontSize: "0.5625rem", fontWeight: 700,
               textTransform: "uppercase", letterSpacing: "0.05em",
               padding: "2px 6px", borderRadius: "99px",
-              background: connected ? "#DCFCE7" : "var(--muted)",
-              color: connected ? "#166534" : "var(--muted-foreground)",
+              background: connected ? "var(--success-muted)" : "var(--muted)",
+              color: connected ? "var(--success-foreground)" : "var(--muted-foreground)",
             }}>
               {connected ? "Connected" : "Not configured"}
             </span>
@@ -538,8 +539,8 @@ function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke
               </button>
               <button
                 onClick={onRevoke}
-                style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", fontWeight: 500, color: "#991B1B", background: "none", border: "1px solid #FECACA", borderRadius: "var(--radius)", cursor: "pointer", padding: "5px 12px" }}
-                onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "#FEF2F2"; }}
+                style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", fontWeight: 500, color: "var(--danger-foreground)", background: "none", border: "1px solid var(--danger-foreground)", borderRadius: "var(--radius)", cursor: "pointer", padding: "5px 12px" }}
+                onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "var(--danger-muted)"; }}
                 onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = "none"; }}
               >
                 Revoke
@@ -549,8 +550,8 @@ function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke
           {!connected && !editing && !removing && (
             <button
               onClick={() => { setDraft(""); setEditing(true); }}
-              style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", fontWeight: 500, color: "#fff", background: "var(--primary)", border: "none", borderRadius: "var(--radius)", cursor: "pointer", padding: "5px 14px" }}
-              onMouseEnter={e => (e.currentTarget.style.background = "#2034CC")}
+              style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", fontWeight: 500, color: "var(--primary-foreground)", background: "var(--primary)", border: "none", borderRadius: "var(--radius)", cursor: "pointer", padding: "5px 14px" }}
+              onMouseEnter={e => (e.currentTarget.style.background = "var(--primary-hover)")}
               onMouseLeave={e => (e.currentTarget.style.background = "var(--primary)")}
             >
               Connect
@@ -561,7 +562,7 @@ function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke
               onClick={() => setRemoving(true)}
               title="Remove application"
               style={{ width: "28px", height: "28px", display: "flex", alignItems: "center", justifyContent: "center", background: "none", border: "1px solid var(--border)", borderRadius: "var(--radius)", cursor: "pointer", color: "var(--muted-foreground)", padding: 0 }}
-              onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "#FEE2E2"; el.style.borderColor = "#D4183D"; el.style.color = "#D4183D"; }}
+              onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.background = "var(--danger-muted)"; el.style.borderColor = "var(--destructive)"; el.style.color = "var(--destructive)"; }}
               onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.background = "none"; el.style.borderColor = "var(--border)"; el.style.color = "var(--muted-foreground)"; }}
             >
               <Trash2 size={12} />
@@ -571,7 +572,7 @@ function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke
             <>
               <button
                 onClick={() => { onRemove?.(); setRemoving(false); }}
-                style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", fontWeight: 600, color: "#fff", background: "#D4183D", border: "none", borderRadius: "var(--radius)", cursor: "pointer", padding: "5px 12px" }}
+                style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", fontWeight: 600, color: "var(--destructive-foreground)", background: "var(--destructive)", border: "none", borderRadius: "var(--radius)", cursor: "pointer", padding: "5px 12px" }}
               >
                 Remove
               </button>
@@ -626,11 +627,11 @@ function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke
       {onTest && testResult && !editing && (
         <div
           className="px-5 py-3"
-          style={{ borderTop: "1px solid var(--border)", background: testResult.ok ? "#DCFCE7" : "#FEF2F2" }}
+          style={{ borderTop: "1px solid var(--border)", background: testResult.ok ? "var(--success-muted)" : "var(--danger-muted)" }}
         >
           <p
             role="status"
-            style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: testResult.ok ? "#166534" : "#991B1B", margin: 0, lineHeight: 1.5 }}
+            style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: testResult.ok ? "var(--success-foreground)" : "var(--danger-foreground)", margin: 0, lineHeight: 1.5 }}
           >
             {testResult.message}
           </p>
@@ -652,7 +653,7 @@ function ApiKeyCard({ icon, name, description, docsUrl, status, onSave, onRevoke
           <button
             onClick={handleSave}
             disabled={!draft.trim()}
-            style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "#fff", background: draft.trim() ? "var(--primary)" : "var(--muted-foreground)", border: "none", borderRadius: "var(--radius)", cursor: draft.trim() ? "pointer" : "default", padding: "7px 16px", flexShrink: 0, transition: "background 0.1s" }}
+            style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "var(--primary-foreground)", background: draft.trim() ? "var(--primary)" : "var(--muted-foreground)", border: "none", borderRadius: "var(--radius)", cursor: draft.trim() ? "pointer" : "default", padding: "7px 16px", flexShrink: 0, transition: "background 0.1s" }}
           >
             Save key
           </button>
@@ -727,8 +728,8 @@ function StorybookUrlCard() {
                 fontFamily: "var(--font-mono)", fontSize: "0.5625rem", fontWeight: 700,
                 textTransform: "uppercase", letterSpacing: "0.05em",
                 padding: "2px 6px", borderRadius: "99px",
-                background: configured ? "#DCFCE7" : "var(--muted)",
-                color: configured ? "#166534" : "var(--muted-foreground)",
+                background: configured ? "var(--success-muted)" : "var(--muted)",
+                color: configured ? "var(--success-foreground)" : "var(--muted-foreground)",
               }}>
                 {configured ? "Set" : "Not set"}
               </span>
@@ -751,8 +752,8 @@ function StorybookUrlCard() {
           <button
             onClick={() => void onSave()}
             disabled={!loaded || busy}
-            style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "#fff", background: loaded && !busy ? "var(--primary)" : "var(--muted-foreground)", border: "none", borderRadius: "var(--radius)", cursor: loaded && !busy ? "pointer" : "default", padding: "7px 16px", flexShrink: 0 }}
-            onMouseEnter={e => { if (loaded && !busy) (e.currentTarget as HTMLElement).style.background = "#2034CC"; }}
+            style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "var(--primary-foreground)", background: loaded && !busy ? "var(--primary)" : "var(--muted-foreground)", border: "none", borderRadius: "var(--radius)", cursor: loaded && !busy ? "pointer" : "default", padding: "7px 16px", flexShrink: 0 }}
+            onMouseEnter={e => { if (loaded && !busy) (e.currentTarget as HTMLElement).style.background = "var(--primary-hover)"; }}
             onMouseLeave={e => { if (loaded && !busy) (e.currentTarget as HTMLElement).style.background = "var(--primary)"; }}
           >
             {busy ? "Saving…" : "Save"}
@@ -761,10 +762,10 @@ function StorybookUrlCard() {
         {(error || saved) && (
           <div className="px-5 py-3" style={{ borderTop: "1px solid var(--border)" }}>
             {error && (
-              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "#991B1B", margin: 0 }}>{error}</p>
+              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--danger-foreground)", margin: 0 }}>{error}</p>
             )}
             {saved && !error && (
-              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "#166534", margin: 0 }}>
+              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--success-foreground)", margin: 0 }}>
                 {saved === "cleared"
                   ? "Saved. The site-wide Storybook URL is cleared."
                   : "Saved. Story embeds now use this URL."}
@@ -937,8 +938,8 @@ function ApiKeysTab() {
             <button
               onClick={() => { setAdding(true); setTimeout(() => addNameRef.current?.focus(), 50); }}
               className="flex items-center gap-1.5 px-3 h-9"
-              style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 500, color: "#fff", background: "var(--primary)", border: "none", borderRadius: "var(--radius)", cursor: "pointer", flexShrink: 0 }}
-              onMouseEnter={e => (e.currentTarget.style.background = "#2034CC")}
+              style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 500, color: "var(--primary-foreground)", background: "var(--primary)", border: "none", borderRadius: "var(--radius)", cursor: "pointer", flexShrink: 0 }}
+              onMouseEnter={e => (e.currentTarget.style.background = "var(--primary-hover)")}
               onMouseLeave={e => (e.currentTarget.style.background = "var(--primary)")}
             >
               <Plus size={14} /> Add integration
@@ -984,7 +985,7 @@ function ApiKeysTab() {
                   <button
                     onClick={() => void addApplication()}
                     disabled={!canAdd || busy}
-                    style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", fontWeight: 500, color: "#fff", background: canAdd ? "var(--primary)" : "var(--muted-foreground)", border: "none", borderRadius: "var(--radius)", cursor: canAdd ? "pointer" : "default", padding: "5px 14px" }}
+                    style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", fontWeight: 500, color: "var(--primary-foreground)", background: canAdd ? "var(--primary)" : "var(--muted-foreground)", border: "none", borderRadius: "var(--radius)", cursor: canAdd ? "pointer" : "default", padding: "5px 14px" }}
                   >
                     {busy ? "Adding…" : "Add integration"}
                   </button>
@@ -1112,16 +1113,40 @@ function ApiKeysTab() {
 // ─── Tab definitions ─────────────────────────────────────────────────────────
 
 const TABS = [
+  { id: "appearance", label: "Appearance", icon: Sun },
   { id: "apikeys", label: "Integrations", icon: Key   },
   { id: "users",   label: "Users",    icon: Users },
 ] as const;
+
+function AppearanceTab() {
+  return (
+    <section
+      style={{
+        border: "1px solid var(--border)",
+        borderRadius: "var(--radius)",
+        background: "var(--card)",
+        padding: "20px",
+        maxWidth: "32rem",
+      }}
+    >
+      <h2 style={{ fontFamily: "var(--font-sans)", fontSize: "1rem", fontWeight: 600, color: "var(--foreground)", margin: "0 0 6px" }}>
+        Theme
+      </h2>
+      <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: "0 0 16px", lineHeight: 1.6 }}>
+        Light, dark, or match this device. System updates when the device does.
+        The choice is saved in this browser only. The same control is at the bottom of the docs sidebar, so readers who are not admins can set it too.
+      </p>
+      <ThemeControl />
+    </section>
+  );
+}
 
 type TabId = typeof TABS[number]["id"];
 
 // ─── Admin Page ───────────────────────────────────────────────────────────────
 
 export function AdminPage() {
-  const [activeTab, setActiveTab] = useState<TabId>("apikeys");
+  const [activeTab, setActiveTab] = useState<TabId>("appearance");
 
   return (
     <div style={{ minHeight: "calc(100vh - 56px)", background: "var(--background)" }}>
@@ -1156,7 +1181,7 @@ export function AdminPage() {
                 Settings
               </h1>
               <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: 0 }}>
-                Set the Storybook URL, add API integrations, and manage users and roles
+                Choose a theme for this browser, set the Storybook URL, add API integrations, and manage users and roles
               </p>
             </div>
           </div>
@@ -1192,6 +1217,7 @@ export function AdminPage() {
 
       {/* Tab content */}
       <div className="max-w-5xl mx-auto px-6 py-8">
+        {activeTab === "appearance" && <AppearanceTab />}
         {activeTab === "users"   && <UsersTab />}
         {activeTab === "apikeys" && <ApiKeysTab />}
       </div>
