@@ -69,7 +69,7 @@ The sidebar, breadcrumbs, and prev/next footer all derive from `activeSegment.na
 
 All third-party calls happen server-side. Shared helpers are in `_shared/util.ts` (`getCaller`, `canEdit`, `getSecret`, CORS).
 
-- **`figma-proxy`** — `verify_jwt = false`, because component previews render on public doc pages. It does its own authorization instead: an editor/admin may request any file key, while an anonymous caller may only request a key already referenced by a saved `figma_blocks` entry. That's what stops it being an open proxy to the whole Figma account.
+- **`figma-proxy`** — `verify_jwt = true`. Editors and admins only (`proxyAccess`). Anonymous callers get 401 and viewers get 403. Public pages render stored thumbnails and do not call it.
 - **`ai-generate`** — editors/admins only. Builds the documentation prompt and calls Claude (`claude-opus-5`, `output_config.effort: "medium"`, `fallbacks: "default"`). Thinking is on by default on Opus 5, so it selects the `text` block rather than `content[0]`, and checks `stop_reason === "refusal"`.
 - **`admin-users`** — invite and delete, which need `auth.admin` and therefore the service-role key. Role and name changes are plain table updates from the client under RLS.
 

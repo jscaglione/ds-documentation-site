@@ -2,6 +2,21 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.12.0",
+    date: "Unreleased",
+    tag: "minor",
+    summary: "Public pages no longer call Figma. Only editors and admins can use the proxy.",
+    changes: [
+      {
+        type: "changed",
+        items: [
+          "Component previews use a stored thumbnail. When none is stored, the page shows “No stored preview” instead of exporting an image from Figma.",
+          "figma-proxy now requires a signed-in editor or admin. Anonymous visitors get 401 and viewers get 403. The admin Test token button still works.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.11.0",
     date: "Dec 16, 2026",
     tag: "minor",
