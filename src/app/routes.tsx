@@ -4,6 +4,7 @@ import { Layout } from "./components/Layout";
 import { AdminLayout } from "./components/AdminLayout";
 import { DraftPage } from "./pages/DraftPage";
 import { ImportedComponentPage } from "./pages/ImportedComponentPage";
+import { ComponentDraftsPage } from "./pages/ComponentDraftsPage";
 import { AdminPage } from "./pages/AdminPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
@@ -42,8 +43,9 @@ export const router = createBrowserRouter([
     Component: Layout,
     children: [
       ...DESIGN_SYSTEMS.flatMap(ds => ds.routes),
-      // Static component routes rank above this param, so /components/button
-      // stays the built-in page. Imported slugs use a suffix (button-2).
+      // Static paths rank above components/:slug, so /components/button and
+      // /components/drafts stay exact. Imported slugs use a suffix (button-2).
+      { path: "components/drafts", Component: ComponentDraftsPage },
       { path: "components/:slug", Component: ImportedComponentPage },
       { path: "drafts/:id", Component: DraftPage },
     ],

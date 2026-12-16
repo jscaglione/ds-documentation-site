@@ -33,4 +33,10 @@ describe("edge function copies", () => {
       read("src/app/lib/figma/discover.ts"),
     );
   });
+
+  it("keeps the import plan identical inside supabase/functions", () => {
+    expect(read("supabase/functions/_shared/importPlan.ts")).toBe(
+      read("src/app/lib/figma/importPlan.ts"),
+    );
+  });
 });

@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router";
 import { DESIGN_SYSTEMS } from "../../design-systems";
 import {
   DiscoveredComponent,
   DiscoveredStyle,
   DiscoverResult,
+  FigmaImportReport,
   PreviewComponent,
   figmaDiscover,
+  figmaImport,
   figmaPreview,
 } from "../lib/api";
 import { isFigmaUrl } from "../lib/figma/parseFigmaUrl";
 
-type Step = "url" | "select" | "preview";
+type Step = "url" | "select" | "preview" | "report";
 
 const TOKEN_LABEL: Record<DiscoveredStyle["tokenType"], string> = {
   color: "Color",
@@ -26,6 +29,9 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
   const [discovered, setDiscovered] = useState<DiscoverResult | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [preview, setPreview] = useState<PreviewComponent[]>([]);
+  const [progress, setProgress] = useState("");
+  const [report, setReport] = useState<FigmaImportReport | null>(null);
+  const [remaining, setRemaining] = useState<string[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -113,6 +119,50 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
     }
   }
 
+  async function runImport(ids: string[], includeStyles: boolean) {
+    setBusy(true);
+    setError("");
+    setStep("report");
+    const queue = [...ids];
+    const acc = emptyReport();
+    let sendStyles = includeStyles;
+    try {
+      const reserved = reservedPages();
+      while (queue.length > 0 || sendStyles) {
+        const chunk = queue.splice(0, 8);
+        const done = ids.length - queue.length;
+        setProgress(ids.length > 0 ? `Importing ${Math.min(done, ids.length)} of ${ids.length}…` : "Importing styles…");
+        const result = await figmaImport({
+          url: url.trim(),
+          nodeIds: chunk,
+          styles: sendStyles ? selectedStyles.map(style => ({
+            nodeId: style.nodeId,
+            name: style.name,
+            description: style.description,
+            tokenType: style.tokenType,
+          })) : [],
+          reservedDisplayNames: reserved.displayNames,
+          reservedSlugs: reserved.slugs,
+        });
+        sendStyles = false;
+        mergeReport(acc, result);
+        if (result.status === "rate_limited") {
+          setRemaining([...result.remainingNodeIds, ...queue]);
+          acc.status = "rate_limited";
+          acc.retryAfter = result.retryAfter;
+          break;
+        }
+        setRemaining([]);
+      }
+      setReport({ ...acc });
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setProgress("");
+      setBusy(false);
+    }
+  }
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -140,7 +190,8 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
             <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: "4px 0 0" }}>
               {step === "url" && "Paste a file URL to list components and styles."}
               {step === "select" && "Choose what to review. Nothing is saved yet."}
-              {step === "preview" && "These drafts would be created. Import comes in the next step."}
+              {step === "preview" && "These drafts would be created. Import saves them without publishing."}
+              {step === "report" && (progress || "Import report")}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" style={quietButton}>Close</button>
@@ -244,6 +295,33 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
             </div>
           )}
 
+          {step === "report" && (
+            <div className="flex flex-col gap-3">
+              {progress && <p style={detailStyle}>{progress}</p>}
+              {report && (
+                <>
+                  <p style={detailStyle}>
+                    {report.status === "rate_limited"
+                      ? "Figma rate limit stopped the import. Created drafts were kept. Continue to finish the rest."
+                      : report.status === "failed"
+                        ? "The import did not finish."
+                        : "Import finished. Pages stay drafts until you publish them."}
+                  </p>
+                  <ReportList title="Created" rows={report.created.map(item => `${item.displayName} · /components/${item.slug}`)} />
+                  <ReportList title="Renamed because the name existed" rows={report.renamed.map(item => `${item.name} → ${item.displayName}`)} />
+                  <ReportList title="Skipped" rows={report.skipped.map(item => `${item.name}: ${item.reason}`)} />
+                  <ReportList title="Failed" rows={report.failed.map(item => `${item.name}: ${item.error}`)} />
+                  <p style={detailStyle}>
+                    {report.tokensCreated} draft tokens, {report.tokensSkipped} tokens already present, {report.imagesStored} thumbnails stored.
+                  </p>
+                  <Link to="/components/drafts" style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--primary)" }}>
+                    Review drafts
+                  </Link>
+                </>
+              )}
+            </div>
+          )}
+
           {error && (
             <p role="alert" style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "#991B1B", margin: "12px 0 0" }}>
               {error}
@@ -256,7 +334,10 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
             {step !== "url" && (
               <button
                 type="button"
-                onClick={() => { setError(""); setStep(step === "preview" ? "select" : "url"); }}
+                onClick={() => {
+                  setError("");
+                  setStep(step === "report" ? "preview" : step === "preview" ? "select" : "url");
+                }}
                 style={quietButton}
               >
                 Back
@@ -280,14 +361,68 @@ export function FigmaImportDialog({ open, onClose }: { open: boolean; onClose: (
               </button>
             )}
             {step === "preview" && (
-              <button type="button" disabled title="Coming in the next PR" style={primaryButton(true)}>
-                Import — coming in the next PR
+              <button
+                type="button"
+                onClick={() => void runImport(selectedComponents.map(item => item.nodeId), true)}
+                disabled={busy || (selectedComponents.length === 0 && selectedStyles.length === 0)}
+                style={primaryButton(busy || (selectedComponents.length === 0 && selectedStyles.length === 0))}
+              >
+                {busy ? "Importing…" : "Import as drafts"}
+              </button>
+            )}
+            {step === "report" && remaining.length > 0 && !busy && (
+              <button type="button" onClick={() => void runImport(remaining, false)} style={primaryButton(false)}>
+                Continue after {report?.retryAfter ? `Retry-After ${report.retryAfter}` : "the rate limit"}
               </button>
             )}
           </div>
         </div>
       </div>
     </div>
+  );
+}
+
+function emptyReport(): FigmaImportReport {
+  return {
+    runId: null,
+    status: "succeeded",
+    retryAfter: null,
+    remainingNodeIds: [],
+    created: [],
+    renamed: [],
+    skipped: [],
+    failed: [],
+    tokensCreated: 0,
+    tokensSkipped: 0,
+    imagesStored: 0,
+  };
+}
+
+function mergeReport(into: FigmaImportReport, next: FigmaImportReport) {
+  into.created.push(...next.created);
+  into.renamed.push(...next.renamed);
+  into.skipped.push(...next.skipped);
+  into.failed.push(...next.failed);
+  into.tokensCreated += next.tokensCreated;
+  into.tokensSkipped += next.tokensSkipped;
+  into.imagesStored += next.imagesStored;
+  into.runId = next.runId;
+  if (next.status === "failed" && into.status !== "rate_limited") into.status = "failed";
+}
+
+function ReportList({ title, rows }: { title: string; rows: string[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <section>
+      <h3 style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--muted-foreground)", margin: "0 0 4px" }}>
+        {title}
+      </h3>
+      <ul style={{ margin: 0, paddingLeft: "1.1rem" }}>
+        {rows.map(row => (
+          <li key={row} style={detailStyle}>{row}</li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
