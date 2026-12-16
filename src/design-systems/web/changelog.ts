@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.8.0",
+    date: "Unreleased",
+    tag: "minor",
+    summary: "Editors can throw away Figma import drafts, including their images and tokens.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "A draft component page has Discard draft. The page and its stored thumbnails are deleted. Published pages are left alone.",
+          "Drafts: select components and tokens, then discard them after a confirmation. Select all is still there next to Publish.",
+          "The import report and each import group on Drafts can discard every draft from that import.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.7.0",
     date: "Dec 15, 2026",
     tag: "minor",

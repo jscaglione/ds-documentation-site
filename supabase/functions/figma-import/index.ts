@@ -6,6 +6,7 @@ import {
   discoverFigmaFile, FigmaRequestError, previewFigmaNodes,
 } from "../_shared/discover.ts";
 import { figmaErrorHeaders } from "../_shared/figmaApiError.ts";
+import { planDiscard } from "../_shared/discardPlan.ts";
 import {
   fetchComponentImages, ImportRequestError, mapStylesToTokenDrafts, tokenIdentity,
 } from "../_shared/importPlan.ts";
@@ -22,12 +23,15 @@ interface StyleInput {
 }
 
 interface Body {
-  action?: "discover" | "preview" | "import";
+  action?: "discover" | "preview" | "import" | "discard";
   url?: string;
   nodeIds?: string[];
   styles?: StyleInput[];
   reservedDisplayNames?: string[];
   reservedSlugs?: string[];
+  componentIds?: string[];
+  tokenIds?: string[];
+  runIds?: string[];
 }
 
 interface ReportItem {
@@ -66,6 +70,8 @@ Deno.serve(async req => {
 
   const caller = await getCaller(req);
   if (!canEdit(caller)) return fail(req, "Only an editor or admin can import from Figma", 403);
+
+  if (body.action === "discard") return discardDrafts(req, body);
 
   const parsed = body.url ? parseFigmaUrl(body.url) : null;
   if (!parsed) return fail(req, "Could not parse Figma URL");
@@ -172,6 +178,7 @@ async function runImport(
           content: { description: item.description, body: "" },
           props: item.variantProps,
           variants: [],
+          import_run_id: runId,
           created_by: caller?.id ?? null,
         })
         .select("id")
@@ -220,6 +227,7 @@ async function runImport(
         value: { figmaNodeId: draft.nodeId, description: draft.description },
         mode: "",
         status: "draft",
+        import_run_id: runId,
         created_by: caller?.id ?? null,
       });
       if (error) {
@@ -411,6 +419,113 @@ function emptyReport(runId: string): ImportReport {
     tokensSkipped: 0,
     imagesStored: 0,
   };
+}
+
+// Deletes draft components, their bucket files, and draft tokens.
+// Published rows are left in place. The figma_sources row is kept even when
+// nothing remains, so a later import of the same file still reuses it.
+async function discardDrafts(req: Request, body: Body): Promise<Response> {
+  const requestedComponents = stringList(body.componentIds).slice(0, 200);
+  const requestedTokens = stringList(body.tokenIds).slice(0, 200);
+  const runIds = stringList(body.runIds).slice(0, 20);
+  if (requestedComponents.length + requestedTokens.length + runIds.length === 0) {
+    return fail(req, "Nothing selected");
+  }
+
+  const components: { id: string; status: string }[] = [];
+  const tokens: { id: string; status: string }[] = [];
+
+  if (runIds.length > 0) {
+    const byRun = await loadByRuns(req, runIds);
+    if (byRun instanceof Response) return byRun;
+    components.push(...byRun.components);
+    tokens.push(...byRun.tokens);
+  }
+  if (requestedComponents.length > 0) {
+    const rows = await loadRows(req, "doc_components", requestedComponents);
+    if (rows instanceof Response) return rows;
+    components.push(...rows);
+  }
+  if (requestedTokens.length > 0) {
+    const rows = await loadRows(req, "design_tokens", requestedTokens);
+    if (rows instanceof Response) return rows;
+    tokens.push(...rows);
+  }
+
+  const draftComponentIds = components.filter(row => row.status === "draft").map(row => row.id);
+  const assets = draftComponentIds.length === 0
+    ? []
+    : await loadAssets(req, draftComponentIds);
+  if (assets instanceof Response) return assets;
+
+  const plan = planDiscard({ components, tokens, assets });
+  if (plan.storagePaths.length > 0) {
+    const removed = await adminClient().storage.from("figma-assets").remove(plan.storagePaths);
+    if (removed.error) return fail(req, removed.error.message, 500);
+  }
+  if (plan.componentIds.length > 0) {
+    const deleted = await adminClient()
+      .from("doc_components")
+      .delete()
+      .in("id", plan.componentIds)
+      .eq("status", "draft");
+    if (deleted.error) return fail(req, deleted.error.message, 500);
+  }
+  if (plan.tokenIds.length > 0) {
+    const deleted = await adminClient()
+      .from("design_tokens")
+      .delete()
+      .in("id", plan.tokenIds)
+      .eq("status", "draft");
+    if (deleted.error) return fail(req, deleted.error.message, 500);
+  }
+
+  return json(req, {
+    discardedComponents: plan.componentIds.length,
+    discardedTokens: plan.tokenIds.length,
+    removedFiles: plan.storagePaths.length,
+    skippedPublished: plan.skippedPublishedIds.length,
+  });
+}
+
+async function loadByRuns(req: Request, runIds: string[]): Promise<{ components: { id: string; status: string }[]; tokens: { id: string; status: string }[] } | Response> {
+  const components = await adminClient().from("doc_components").select("id, status").in("import_run_id", runIds);
+  if (components.error) return missingRunColumn(req, components.error);
+  const tokens = await adminClient().from("design_tokens").select("id, status").in("import_run_id", runIds);
+  if (tokens.error) return missingRunColumn(req, tokens.error);
+  return {
+    components: (components.data ?? []) as { id: string; status: string }[],
+    tokens: (tokens.data ?? []) as { id: string; status: string }[],
+  };
+}
+
+async function loadRows(req: Request, table: "doc_components" | "design_tokens", ids: string[]): Promise<{ id: string; status: string }[] | Response> {
+  const { data, error } = await adminClient().from(table).select("id, status").in("id", ids);
+  if (error) return fail(req, error.message, 500);
+  return (data ?? []) as { id: string; status: string }[];
+}
+
+async function loadAssets(req: Request, componentIds: string[]): Promise<{ componentId: string; storagePath: string }[] | Response> {
+  const { data, error } = await adminClient()
+    .from("doc_component_assets")
+    .select("component_id, storage_path")
+    .in("component_id", componentIds);
+  if (error) return fail(req, error.message, 500);
+  return (data ?? []).map(row => ({
+    componentId: String(row.component_id ?? ""),
+    storagePath: String(row.storage_path ?? ""),
+  }));
+}
+
+function missingRunColumn(req: Request, error: { code?: string; message?: string }): Response {
+  const missing = error.code === "PGRST204" || error.code === "42703" || /import_run_id/i.test(error.message ?? "");
+  return fail(
+    req,
+    missing
+      ? "Apply the latest Supabase migration before discarding an import."
+      : (error.message ?? "Could not load drafts"),
+    missing ? 503 : 500,
+  );
 }
 
 function rateLimitOf(error: unknown): { message: string; retryAfter: string | null } | null {

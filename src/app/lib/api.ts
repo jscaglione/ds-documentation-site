@@ -492,6 +492,27 @@ export interface FigmaImportReport {
   imagesStored: number;
 }
 
+export interface DiscardDraftsResult {
+  discardedComponents: number;
+  discardedTokens: number;
+  removedFiles: number;
+  skippedPublished: number;
+}
+
+/** Deletes drafts only. Published rows are rejected by the edge function. */
+export function figmaDiscardDrafts(input: {
+  componentIds?: string[];
+  tokenIds?: string[];
+  runIds?: string[];
+}) {
+  return invoke<DiscardDraftsResult>("figma-import", {
+    action: "discard",
+    componentIds: input.componentIds,
+    tokenIds: input.tokenIds,
+    runIds: input.runIds,
+  });
+}
+
 export function figmaImport(input: {
   url: string;
   nodeIds: string[];
@@ -564,15 +585,28 @@ export interface DraftComponentSummary {
   id: string;
   slug: string;
   displayName: string;
+  importRunId: string | null;
+}
+
+export interface DraftTokenSummary {
+  id: string;
+  name: string;
+  collection: string;
+  tokenType: string;
+  importRunId: string | null;
 }
 
 export async function listDraftComponents(): Promise<DraftComponentSummary[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase
+  const full = await supabase
     .from("doc_components")
-    .select("id, slug, display_name")
+    .select("id, slug, display_name, import_run_id")
     .eq("status", "draft")
     .order("display_name", { ascending: true });
+  const missingColumn = full.error && /import_run_id|column/i.test(full.error.message);
+  const { data, error } = missingColumn
+    ? await supabase.from("doc_components").select("id, slug, display_name").eq("status", "draft").order("display_name", { ascending: true })
+    : full;
   if (error) {
     const missing = error.code === "PGRST205" || error.code === "42P01" || /doc_components/i.test(error.message);
     if (missing) return [];
@@ -582,6 +616,32 @@ export async function listDraftComponents(): Promise<DraftComponentSummary[]> {
     id: row.id as string,
     slug: row.slug as string,
     displayName: row.display_name as string,
+    importRunId: "import_run_id" in row ? (row.import_run_id as string | null) : null,
+  }));
+}
+
+export async function listDraftTokens(): Promise<DraftTokenSummary[]> {
+  if (!supabase) return [];
+  const full = await supabase
+    .from("design_tokens")
+    .select("id, name, collection, token_type, import_run_id")
+    .eq("status", "draft")
+    .order("name", { ascending: true });
+  const missingColumn = full.error && /import_run_id|column/i.test(full.error.message);
+  const { data, error } = missingColumn
+    ? await supabase.from("design_tokens").select("id, name, collection, token_type").eq("status", "draft").order("name", { ascending: true })
+    : full;
+  if (error) {
+    const missing = error.code === "PGRST205" || error.code === "42P01" || /design_tokens/i.test(error.message);
+    if (missing) return [];
+    throw new Error(error.message);
+  }
+  return (data ?? []).map(row => ({
+    id: row.id as string,
+    name: row.name as string,
+    collection: (row.collection as string) ?? "",
+    tokenType: row.token_type as string,
+    importRunId: "import_run_id" in row ? (row.import_run_id as string | null) : null,
   }));
 }
 

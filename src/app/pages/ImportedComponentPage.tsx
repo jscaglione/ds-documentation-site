@@ -1,10 +1,11 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
 import {
   ComponentThumbnail,
   DocComponent,
   DocComponentLoad,
+  figmaDiscardDrafts,
   loadComponentThumbnails,
   loadDocComponentBySlug,
   saveDocComponentProse,
@@ -17,6 +18,7 @@ import {
 export function ImportedComponentPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const { canEdit } = useAuth();
+  const navigate = useNavigate();
   const [load, setLoad] = useState<DocComponentLoad | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [description, setDescription] = useState("");
@@ -24,6 +26,7 @@ export function ImportedComponentPage() {
   const [thumbs, setThumbs] = useState<ComponentThumbnail[]>([]);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -90,6 +93,18 @@ export function ImportedComponentPage() {
     }
   }
 
+  async function discardDraft() {
+    setSaving(true);
+    setNotice("");
+    try {
+      await figmaDiscardDrafts({ componentIds: [component.id] });
+      navigate("/components/drafts");
+    } catch (e) {
+      setNotice(e instanceof Error ? e.message : "Could not discard this draft");
+      setSaving(false);
+    }
+  }
+
   async function togglePublished() {
     setSaving(true);
     setNotice("");
@@ -152,6 +167,11 @@ export function ImportedComponentPage() {
               {component.status === "published" ? "Unpublish" : "Publish"}
             </button>
           )}
+          {canEdit && component.status === "draft" && (
+            <button type="button" onClick={() => setConfirmDiscard(true)} disabled={saving} style={quietButton}>
+              Discard draft
+            </button>
+          )}
         </div>
         {canEdit ? (
           <textarea
@@ -198,6 +218,24 @@ export function ImportedComponentPage() {
             </Link>
           </div>
           {notice && <p style={ledeStyle}>{notice}</p>}
+          {confirmDiscard && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(15, 23, 42, 0.45)" }}>
+              <div role="dialog" aria-modal="true" aria-labelledby="discard-draft-title" className="p-5" style={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: "var(--radius)", maxWidth: "420px" }}>
+                <h2 id="discard-draft-title" style={{ fontFamily: "var(--font-sans)", fontSize: "1.15rem", fontWeight: 700, color: "var(--foreground)", margin: "0 0 0.5rem" }}>
+                  Discard this draft?
+                </h2>
+                <p style={ledeStyle}>
+                  {component.displayName} and its stored thumbnails will be deleted. Published pages are not affected. This cannot be undone.
+                </p>
+                <div className="flex items-center gap-2 mt-4">
+                  <button type="button" onClick={() => setConfirmDiscard(false)} style={quietButton}>Cancel</button>
+                  <button type="button" onClick={() => void discardDraft()} disabled={saving} style={quietButton}>
+                    {saving ? "Discarding…" : "Discard draft"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         body && <p style={{ ...ledeStyle, color: "var(--foreground)", whiteSpace: "pre-wrap" }}>{body}</p>
