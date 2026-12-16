@@ -3,6 +3,7 @@ import { RefObject, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useEditMode } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
+import { FigmaImportDialog } from "./FigmaImportDialog";
 
 interface TopBarProps {
   onMobileMenuToggle: () => void;
@@ -16,6 +17,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
   const slimMobile = sectionLabel !== undefined;
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
   const { isEditing, setIsEditing } = useEditMode();
   const { session, profile, canEdit, isAdmin: isAdminUser, signOut } = useAuth();
   const location = useLocation();
@@ -209,6 +211,28 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
           className="hidden sm:block"
         />
 
+        {canEdit && (
+          <button
+            type="button"
+            onClick={() => setImportOpen(true)}
+            className="flex items-center h-8 px-2"
+            style={{
+              fontFamily: "var(--font-sans)",
+              fontSize: "0.75rem",
+              fontWeight: 500,
+              color: "var(--foreground)",
+              background: "transparent",
+              border: "1px solid var(--border)",
+              borderRadius: "var(--radius)",
+              cursor: "pointer",
+            }}
+            onMouseEnter={e => (e.currentTarget.style.background = "var(--muted)")}
+            onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
+          >
+            Import
+          </button>
+        )}
+
         {/* Settings — admins only */}
         {isAdminUser && (
           <Link
@@ -306,6 +330,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
           </button>
         )}
       </div>
+      {canEdit && <FigmaImportDialog open={importOpen} onClose={() => setImportOpen(false)} />}
       {slimMobile && (
         <style>{`
           .docs-menu-btn:focus-visible {

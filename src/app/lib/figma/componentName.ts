@@ -1,3 +1,5 @@
+// An identical copy lives at supabase/functions/_shared/componentName.ts.
+// Edge Function deploys only bundle supabase/functions. Keep the two files the same.
 // Next free page title and slug when an import collides with a page that
 // already exists. "Button" stays "Button" until that title or slug is taken,
 // then becomes "Button 2" / "button-2", then "Button 3", and so on.

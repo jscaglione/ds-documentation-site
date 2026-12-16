@@ -5,7 +5,7 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
     version: "2.7.0",
     date: "Unreleased",
     tag: "minor",
-    summary: "Figma import, in progress: token test, rate-limit errors, and draft component pages.",
+    summary: "Figma import, in progress: token test, discovery preview, and draft component pages.",
     changes: [
       {
         type: "added",
@@ -13,6 +13,7 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
           "Settings: Test token checks the saved Figma personal access token and shows the Figma handle and email, or the error.",
           "Imported components have their own page at /components/:slug. Visitors see it after it is published. Editors can open a draft, which is marked Draft.",
           "When an imported name is already used, the new page is titled Button 2 (slug button-2), then Button 3, and does not replace the existing page.",
+          "Editors can discover components and styles from a Figma URL, choose which to keep, and preview the draft pages that would be created. Saving the import comes next.",
         ],
       },
       {

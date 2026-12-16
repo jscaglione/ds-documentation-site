@@ -21,4 +21,16 @@ describe("edge function copies", () => {
       read("src/app/lib/figma/figmaApiError.ts"),
     );
   });
+
+  it("keeps the component name helper identical inside supabase/functions", () => {
+    expect(read("supabase/functions/_shared/componentName.ts")).toBe(
+      read("src/app/lib/figma/componentName.ts"),
+    );
+  });
+
+  it("keeps discovery mapping identical inside supabase/functions", () => {
+    expect(read("supabase/functions/_shared/discover.ts")).toBe(
+      read("src/app/lib/figma/discover.ts"),
+    );
+  });
 });
