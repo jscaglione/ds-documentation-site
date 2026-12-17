@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.14.3",
+    date: "Dec 17, 2026",
+    tag: "patch",
+    summary: "Figma import finds local components, including ones nested inside frames.",
+    changes: [
+      {
+        type: "fixed",
+        items: [
+          "Import discovers unpublished components and component sets in the file, and keeps published ones too. A file that already has a published component no longer hides the local ones.",
+          "Components nested inside frames, sections, or groups are included. Variants stay under their component set and are not listed again on their own.",
+          "Pasting a Figma link still imports the whole file. The node-id Figma adds to a copied link does not limit the search to that layer.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.14.2",
     date: "Dec 16, 2026",
     tag: "patch",

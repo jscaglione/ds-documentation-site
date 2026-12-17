@@ -10,6 +10,11 @@ function jsonResponse(body: unknown, status = 200, headers?: Record<string, stri
   });
 }
 
+function nodeIds(url: string): string[] {
+  const ids = new URL(url).searchParams.get("ids") ?? "";
+  return ids.split(",").filter(Boolean).map(id => decodeURIComponent(id));
+}
+
 function routes(map: Record<string, Response | (() => Response)>): typeof fetch {
   return async input => {
     const url = String(input);
@@ -21,7 +26,7 @@ function routes(map: Record<string, Response | (() => Response)>): typeof fetch 
 }
 
 describe("discoverFigmaFile", () => {
-  it("merges local file styles into the published library with one shallow read", async () => {
+  it("merges local file styles into the published library with one whole-file read", async () => {
     const calls: string[] = [];
     const fetchImpl: typeof fetch = async input => {
       const url = String(input);
@@ -57,7 +62,7 @@ describe("discoverFigmaFile", () => {
           },
         });
       }
-      if (url.includes("depth=1")) {
+      if (url.includes("depth=2")) {
         return jsonResponse({
           styles: {
             "2:1": { name: "Color/Primary", styleType: "FILL", description: "Brand" },
@@ -70,8 +75,8 @@ describe("discoverFigmaFile", () => {
 
     const result = await discoverFigmaFile(FILE, "token", fetchImpl);
     expect(calls).toHaveLength(4);
-    expect(calls.some(url => url.includes("depth=1"))).toBe(true);
-    expect(calls.some(url => url.includes("depth=2"))).toBe(false);
+    expect(calls.some(url => url === `https://api.figma.com/v1/files/${FILE}?depth=2`)).toBe(true);
+    expect(calls.some(url => /[?&]ids=/.test(url))).toBe(false);
     expect(result.source).toBe("library");
     expect(result.components).toEqual([
       { nodeId: "1:1", name: "Button", description: "Actions", kind: "component_set" },
@@ -85,7 +90,7 @@ describe("discoverFigmaFile", () => {
     ]);
   });
 
-  it("falls back to a shallow file read when the published library is empty", async () => {
+  it("reads components from the file when nothing is published", async () => {
     const calls: string[] = [];
     const fetchImpl = routes({
       "/components": jsonResponse({ meta: { components: [] } }),
@@ -109,7 +114,7 @@ describe("discoverFigmaFile", () => {
                 children: [
                   { id: "3:1", type: "COMPONENT_SET", name: "Card", description: "Surface" },
                   { id: "3:2", type: "COMPONENT", name: "Badge", description: "" },
-                  { id: "3:3", type: "FRAME", name: "Ignore" },
+                  { id: "3:3", type: "FRAME", name: "Ignore", children: [] },
                 ],
               },
             ],
@@ -156,6 +161,318 @@ describe("discoverFigmaFile", () => {
     expect(result.components.map(item => item.name)).toEqual(["Button", "Icon"]);
     expect(result.styles).toHaveLength(1);
     expect(result.source).toBe("file");
+  });
+
+  it("finds unpublished components and component sets nested in frames, sections, and groups", async () => {
+    const calls: string[] = [];
+    const fetchImpl: typeof fetch = async input => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith("/components") || url.endsWith("/component_sets") || url.endsWith("/styles")) {
+        const key = url.endsWith("/component_sets") ? "component_sets" : url.endsWith("/styles") ? "styles" : "components";
+        return jsonResponse({ meta: { [key]: [] } });
+      }
+      if (url.includes("?depth=2")) {
+        return jsonResponse({
+          components: {
+            "3:2": { name: "Badge", description: "From map" },
+            "99:1": { name: "Remote Icon", description: "Other file", remote: true },
+          },
+          componentSets: {},
+          styles: {},
+          document: {
+            id: "0:0",
+            type: "DOCUMENT",
+            children: [
+              {
+                id: "0:1",
+                type: "CANVAS",
+                name: "Components",
+                children: [
+                  { id: "3:1", type: "COMPONENT", name: "Avatar", description: "" },
+                  { id: "4:1", type: "SECTION", name: "Library" },
+                ],
+              },
+            ],
+          },
+        });
+      }
+      if (url.includes("/nodes?")) {
+        expect(url).toContain("depth=1");
+        expect(url).not.toContain("geometry=");
+        const ids = nodeIds(url);
+        if (ids.length === 1 && ids[0] === "4:1") {
+          return jsonResponse({
+            nodes: {
+              "4:1": {
+                document: {
+                  id: "4:1",
+                  type: "SECTION",
+                  name: "Library",
+                  children: [
+                    { id: "5:1", type: "FRAME", name: "Controls" },
+                    { id: "5:2", type: "FRAME", name: "Status" },
+                  ],
+                },
+              },
+            },
+          });
+        }
+        if (ids.includes("5:1") && ids.includes("5:2")) {
+          return jsonResponse({
+            nodes: {
+              "5:1": {
+                document: {
+                  id: "5:1",
+                  type: "FRAME",
+                  name: "Controls",
+                  children: [
+                    { id: "6:1", type: "GROUP", name: "Inner" },
+                  ],
+                },
+              },
+              "5:2": {
+                document: {
+                  id: "5:2",
+                  type: "FRAME",
+                  name: "Status",
+                  children: [
+                    { id: "7:4", type: "COMPONENT", name: "Pin", description: "Mark" },
+                  ],
+                },
+              },
+            },
+          });
+        }
+        if (ids.length === 1 && ids[0] === "6:1") {
+          return jsonResponse({
+            nodes: {
+              "6:1": {
+                document: {
+                  id: "6:1",
+                  type: "GROUP",
+                  name: "Inner",
+                  children: [
+                    {
+                      id: "7:1",
+                      type: "COMPONENT_SET",
+                      name: "Card",
+                      description: "Surface",
+                      children: [
+                        { id: "7:2", type: "COMPONENT", name: "State=Active", componentSetId: "7:1" },
+                        { id: "7:3", type: "COMPONENT", name: "State=Idle", componentSetId: "7:1" },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+          });
+        }
+        return jsonResponse({ unexpected: ids }, 500);
+      }
+      return jsonResponse({ unexpected: url }, 500);
+    };
+
+    const result = await discoverFigmaFile(FILE, "token", fetchImpl);
+    const nodeCalls = calls.filter(url => url.includes("/nodes?"));
+    expect(nodeCalls).toHaveLength(3);
+    expect(nodeIds(nodeCalls[0])).toEqual(["4:1"]);
+    expect(nodeIds(nodeCalls[1]).sort()).toEqual(["5:1", "5:2"]);
+    expect(nodeIds(nodeCalls[2])).toEqual(["6:1"]);
+    expect(nodeCalls.join(" ")).not.toContain("7%3A");
+    expect(result.source).toBe("file");
+    expect(result.components).toEqual([
+      { nodeId: "3:1", name: "Avatar", description: "", kind: "component" },
+      { nodeId: "3:2", name: "Badge", description: "From map", kind: "component" },
+      { nodeId: "7:1", name: "Card", description: "Surface", kind: "component_set" },
+      { nodeId: "7:4", name: "Pin", description: "Mark", kind: "component" },
+    ]);
+  });
+
+  it("merges published and local components, dedupes them, and hides variants of a present set", async () => {
+    const fetchImpl: typeof fetch = async input => {
+      const url = String(input);
+      if (url.endsWith("/components")) {
+        return jsonResponse({
+          meta: {
+            components: [
+              { node_id: "1:2", name: "Icon", description: "A glyph" },
+              { node_id: "1:9", name: "Size=Small", description: "variant" },
+              { node_id: "8:2", name: "State=Active", description: "variant", component_set_id: "8:1" },
+              { node_id: "6:6", name: "Legacy", description: "Set was not published", component_set_id: "404:1" },
+            ],
+          },
+        });
+      }
+      if (url.endsWith("/component_sets")) {
+        return jsonResponse({
+          meta: {
+            component_sets: [
+              { node_id: "1:1", name: "Button", description: "Actions" },
+            ],
+          },
+        });
+      }
+      if (url.endsWith("/styles")) {
+        return jsonResponse({
+          meta: { styles: [{ node_id: "2:1", name: "Color/Primary", style_type: "FILL" }] },
+        });
+      }
+      if (url.includes("?depth=2")) {
+        expect(url).toBe(`https://api.figma.com/v1/files/${FILE}?depth=2`);
+        return jsonResponse({
+          components: {
+            "1:2": { name: "Icon", description: "Local glyph" },
+            "99:9": { name: "Remote Icon", description: "", remote: true },
+          },
+          componentSets: {
+            "1:1": { name: "Button", description: "Local actions" },
+          },
+          styles: {
+            "2:1": { name: "Color/Primary", styleType: "FILL", description: "Brand" },
+            "2:8": { name: "Local/Ink", styleType: "FILL", description: "Not published" },
+          },
+          document: {
+            id: "0:0",
+            type: "DOCUMENT",
+            children: [
+              {
+                id: "0:1",
+                type: "CANVAS",
+                name: "Page",
+                children: [
+                  { id: "1:2", type: "COMPONENT", name: "Icon", description: "Local glyph" },
+                  { id: "1:1", type: "COMPONENT_SET", name: "Button", description: "Local actions" },
+                  { id: "4:1", type: "SECTION", name: "Nested" },
+                ],
+              },
+            ],
+          },
+        });
+      }
+      if (url.includes("/nodes?")) {
+        const ids = nodeIds(url);
+        if (ids.length === 1 && ids[0] === "4:1") {
+          return jsonResponse({
+            nodes: {
+              "4:1": {
+                document: {
+                  id: "4:1",
+                  type: "SECTION",
+                  name: "Nested",
+                  children: [
+                    { id: "5:1", type: "FRAME", name: "More" },
+                  ],
+                },
+              },
+            },
+          });
+        }
+        if (ids.length === 1 && ids[0] === "5:1") {
+          return jsonResponse({
+            nodes: {
+              "5:1": {
+                document: {
+                  id: "5:1",
+                  type: "FRAME",
+                  name: "More",
+                  children: [
+                    { id: "8:4", type: "COMPONENT", name: "Chip", description: "Small" },
+                    {
+                      id: "8:1",
+                      type: "COMPONENT_SET",
+                      name: "Tabs",
+                      description: "Switch",
+                      children: [
+                        { id: "8:2", type: "COMPONENT", name: "State=Active", description: "variant", componentSetId: "8:1" },
+                        { id: "8:3", type: "COMPONENT", name: "State=Idle", description: "", componentSetId: "8:1" },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+          });
+        }
+        return jsonResponse({ unexpected: ids }, 500);
+      }
+      return jsonResponse({ unexpected: url }, 500);
+    };
+
+    const result = await discoverFigmaFile(FILE, "token", fetchImpl);
+    expect(result.source).toBe("library");
+    expect(result.components).toEqual([
+      { nodeId: "1:1", name: "Button", description: "Actions", kind: "component_set" },
+      { nodeId: "8:4", name: "Chip", description: "Small", kind: "component" },
+      { nodeId: "1:2", name: "Icon", description: "A glyph", kind: "component" },
+      { nodeId: "6:6", name: "Legacy", description: "Set was not published", kind: "component" },
+      { nodeId: "8:1", name: "Tabs", description: "Switch", kind: "component_set" },
+    ]);
+    expect(result.styles.map(style => style.name)).toEqual(["Color/Primary", "Local/Ink"]);
+  });
+
+  it("keeps discovery on the whole file when a pasted node id is supplied", async () => {
+    const calls: string[] = [];
+    const fetchImpl: typeof fetch = async input => {
+      const url = String(input);
+      calls.push(url);
+      if (url.endsWith("/components") || url.endsWith("/component_sets") || url.endsWith("/styles")) {
+        const key = url.endsWith("/component_sets") ? "component_sets" : url.endsWith("/styles") ? "styles" : "components";
+        return jsonResponse({ meta: { [key]: [] } });
+      }
+      if (url.includes("?depth=2")) {
+        return jsonResponse({
+          document: { id: "0:0", type: "DOCUMENT", children: [] },
+          components: {},
+          componentSets: {},
+          styles: {},
+        });
+      }
+      return jsonResponse({ unexpected: url }, 500);
+    };
+
+    const result = await discoverFigmaFile(FILE, "token", fetchImpl, "12:34");
+    expect(result.components).toEqual([]);
+    expect(calls.some(url => url === `https://api.figma.com/v1/files/${FILE}?depth=2`)).toBe(true);
+    expect(calls.some(url => url.includes("12:34") || url.includes("12%3A34") || url.includes("ids="))).toBe(false);
+  });
+
+  it("stops expansion when a nested read is rate limited", async () => {
+    let nodeCalls = 0;
+    const fetchImpl: typeof fetch = async input => {
+      const url = String(input);
+      if (url.endsWith("/components") || url.endsWith("/component_sets") || url.endsWith("/styles")) {
+        const key = url.endsWith("/component_sets") ? "component_sets" : url.endsWith("/styles") ? "styles" : "components";
+        return jsonResponse({ meta: { [key]: [] } });
+      }
+      if (url.includes("?depth=2")) {
+        return jsonResponse({
+          document: {
+            id: "0:0",
+            type: "DOCUMENT",
+            children: [
+              {
+                id: "0:1",
+                type: "CANVAS",
+                children: [
+                  { id: "4:1", type: "FRAME", name: "Nested" },
+                  { id: "4:2", type: "FRAME", name: "Also nested" },
+                ],
+              },
+            ],
+          },
+        });
+      }
+      nodeCalls += 1;
+      return new Response("rate", { status: 429, headers: { "Retry-After": "5" } });
+    };
+
+    await expect(discoverFigmaFile(FILE, "token", fetchImpl)).rejects.toMatchObject({
+      status: 429,
+      retryAfter: "5",
+    });
+    expect(nodeCalls).toBe(1);
   });
 
   it("stops on 429 and does not call the rest of the library", async () => {
