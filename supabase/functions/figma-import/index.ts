@@ -91,7 +91,9 @@ Deno.serve(async req => {
 
   try {
     if (body.action === "discover") {
-      return json(req, await discoverFigmaFile(parsed.fileKey, token));
+      // A copied Figma URL includes node-id. That selects a layer in the editor.
+      // Discovery still lists every component in the file.
+      return json(req, await discoverFigmaFile(parsed.fileKey, token, fetch, parsed.nodeId));
     }
 
     if (body.action === "preview") {

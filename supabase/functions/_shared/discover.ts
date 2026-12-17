@@ -2,6 +2,11 @@
 // An identical copy lives at supabase/functions/_shared/discover.ts.
 // Edge Function deploys only bundle supabase/functions. Keep the two files the same.
 // This module does not retry. A 429 throws with Retry-After and stops the sequence.
+//
+// Published /components and /component_sets omit local components. The file
+// tree is always read and merged with those lists. depth=2 returns pages and
+// their top-level layers; frames, sections, and groups below that are expanded
+// one level at a time. Component and component-set interiors are not fetched.
 
 import { figmaApiError } from "./figmaApiError.ts";
 import { nextAvailableComponent, type TakenComponentNames } from "./componentName.ts";
@@ -26,7 +31,11 @@ export interface DiscoverResult {
   fileKey: string;
   components: DiscoveredComponent[];
   styles: DiscoveredStyle[];
-  /** library: published endpoints were enough. file: a shallow file read filled gaps. */
+  /**
+   * library: published components or component sets were returned, unless styles
+   * existed only in the file. file: those published lists were empty, or styles
+   * came only from the file.
+   */
   source: "library" | "file";
 }
 
@@ -64,40 +73,47 @@ export class FigmaRequestError extends Error {
 }
 
 const NODE_BATCH = 20;
+/** Containers expanded per /nodes call while looking for nested components. */
+const STRUCTURE_BATCH = 20;
+const CONTAINER_TYPES = new Set(["DOCUMENT", "CANVAS", "FRAME", "SECTION", "GROUP"]);
 
 export async function discoverFigmaFile(
   fileKey: string,
   token: string,
   fetchImpl: typeof fetch = fetch,
+  // Figma appends node-id when a link is copied. It selects a layer in the
+  // editor and does not limit discovery. `ids` on the file read would.
+  nodeId: string | null = null,
 ): Promise<DiscoverResult> {
   const get = (path: string) => figmaGet(fileKey, path, token, fetchImpl);
   const publishedComponents = mapLibraryComponents(await get(`/components`));
   const publishedSets = mapLibrarySets(await get(`/component_sets`));
   const publishedStyles = mapLibraryStyles(await get(`/styles`));
 
-  let components = publishedComponents;
-  let sets = publishedSets;
-  let source: DiscoverResult["source"] = "library";
-
   // One file read, even when published styles exist. /styles omits local styles.
-  // depth=2 is only needed when the component library was empty.
-  const needComponents = components.length === 0 && sets.length === 0;
-  const file = await get(needComponents ? "?depth=2" : "?depth=1");
-  if (needComponents) {
-    const fallback = componentsFromFile(file);
-    components = fallback.components;
-    sets = fallback.sets;
-    source = "file";
-  }
+  // The same read supplies local components the published endpoints skip.
+  const file = await get(wholeFilePath(nodeId));
+  const local = await localComponents(file, get);
   const styles = mergeStyles(publishedStyles, stylesFromFile(file));
+
+  let source: DiscoverResult["source"] = "library";
+  if (publishedComponents.length === 0 && publishedSets.length === 0) source = "file";
   if (publishedStyles.length === 0 && styles.length > 0) source = "file";
 
   return {
     fileKey,
-    components: listComponents(components, sets),
+    components: listComponents(
+      mergeLibrary(publishedComponents, local.components),
+      mergeLibrary(publishedSets, local.sets),
+    ),
     styles,
     source,
   };
+}
+
+/** Pages and the top-level layer on each page, for the whole file. */
+function wholeFilePath(_nodeId: string | null): string {
+  return "?depth=2";
 }
 
 export async function previewFigmaNodes(
@@ -190,10 +206,12 @@ function listComponents(
     description: set.description,
     kind: "component_set",
   }));
-  const hideVariants = sets.length > 0;
+  const setIds = new Set(sets.map(set => set.nodeId));
   const singles: DiscoveredComponent[] = [];
   for (const component of components) {
-    if (hideVariants && (component.componentSetId || component.name.includes("="))) continue;
+    if (component.componentSetId && setIds.has(component.componentSetId)) continue;
+    // Published variants often omit component_set_id and only use a Prop=Value name.
+    if (!component.componentSetId && setIds.size > 0 && component.name.includes("=")) continue;
     singles.push({
       nodeId: component.nodeId,
       name: component.name,
@@ -250,16 +268,48 @@ function mapLibraryStyles(body: unknown): DiscoveredStyle[] {
   return dedupeStyles(styles);
 }
 
-function componentsFromFile(body: unknown): { components: LibraryComponent[]; sets: LibraryComponent[] } {
-  const root = asRecord(body);
-  const fromMaps = {
-    components: mapFileComponentRecord(root?.components),
-    sets: mapFileComponentRecord(root?.componentSets),
+interface ComponentLists {
+  components: LibraryComponent[];
+  sets: LibraryComponent[];
+}
+
+async function localComponents(
+  file: unknown,
+  get: (path: string) => Promise<unknown>,
+): Promise<ComponentLists> {
+  const found: ComponentLists = { components: [], sets: [] };
+  const queue: string[] = [];
+  const queued = new Set<string>();
+  const enqueue = (id: string) => {
+    if (!id || queued.has(id)) return;
+    queued.add(id);
+    queue.push(id);
   };
-  if (fromMaps.components.length > 0 || fromMaps.sets.length > 0) return fromMaps;
-  const found = { components: [] as LibraryComponent[], sets: [] as LibraryComponent[] };
-  walk(root?.document, found);
+  addFileMaps(file, found);
+  absorbNode(asRecord(file)?.document, found, enqueue);
+
+  while (queue.length > 0) {
+    const batch = queue.splice(0, STRUCTURE_BATCH);
+    const ids = batch.map(id => encodeURIComponent(id)).join(",");
+    // depth=1 counts from the container, so only its immediate children come back.
+    // Component interiors and variant layers stay out of this payload.
+    const body = await get(`/nodes?ids=${ids}&depth=1`);
+    addFileMaps(body, found);
+    const nodes = asRecord(asRecord(body)?.nodes) ?? {};
+    for (const value of Object.values(nodes)) {
+      const entry = asRecord(value);
+      addFileMaps(entry, found);
+      absorbNode(asRecord(entry?.document), found, enqueue);
+    }
+  }
   return found;
+}
+
+function addFileMaps(body: unknown, found: ComponentLists) {
+  const root = asRecord(body);
+  if (!root) return;
+  found.components.push(...mapFileComponentRecord(root.components));
+  found.sets.push(...mapFileComponentRecord(root.componentSets));
 }
 
 function mapFileComponentRecord(value: unknown): LibraryComponent[] {
@@ -269,7 +319,8 @@ function mapFileComponentRecord(value: unknown): LibraryComponent[] {
   for (const [nodeId, entry] of Object.entries(record)) {
     const row = asRecord(entry);
     const name = text(row?.name);
-    if (!nodeId || !name) continue;
+    // Remote rows are mains from another file, referenced by instances here.
+    if (!nodeId || !name || row?.remote === true) continue;
     const componentSetId = text(row?.componentSetId) || text(row?.component_set_id) || undefined;
     items.push({
       nodeId,
@@ -281,25 +332,50 @@ function mapFileComponentRecord(value: unknown): LibraryComponent[] {
   return items;
 }
 
-function walk(node: unknown, found: { components: LibraryComponent[]; sets: LibraryComponent[] }) {
+function absorbNode(
+  node: unknown,
+  found: ComponentLists,
+  enqueue: (id: string) => void,
+) {
   const row = asRecord(node);
   if (!row) return;
-  const name = text(row.name);
+  const type = text(row.type);
   const nodeId = text(row.id);
-  if (nodeId && name && row.type === "COMPONENT_SET") {
-    found.sets.push({ nodeId, name, description: text(row.description) });
-  } else if (nodeId && name && row.type === "COMPONENT") {
-    const componentSetId = text(row.componentSetId) || undefined;
-    found.components.push({
-      nodeId,
-      name,
-      description: text(row.description),
-      componentSetId,
-    });
+  const name = text(row.name);
+  if (type === "COMPONENT_SET") {
+    if (nodeId && name) found.sets.push({ nodeId, name, description: text(row.description) });
+    return;
   }
+  if (type === "COMPONENT") {
+    if (nodeId && name) {
+      found.components.push({
+        nodeId,
+        name,
+        description: text(row.description),
+        componentSetId: text(row.componentSetId) || undefined,
+      });
+    }
+    return;
+  }
+  if (!CONTAINER_TYPES.has(type)) return;
   if (Array.isArray(row.children)) {
-    for (const child of row.children) walk(child, found);
+    for (const child of row.children) absorbNode(child, found, enqueue);
+    return;
   }
+  // Children were cut off by depth. An empty container comes back as children: [].
+  if (nodeId && type !== "DOCUMENT") enqueue(nodeId);
+}
+
+/** Published rows win on a shared node id. Local rows fill ids the library left out. */
+function mergeLibrary(published: LibraryComponent[], local: LibraryComponent[]): LibraryComponent[] {
+  const seen = new Set<string>();
+  const out: LibraryComponent[] = [];
+  for (const item of [...published, ...local]) {
+    if (!item.nodeId || seen.has(item.nodeId)) continue;
+    seen.add(item.nodeId);
+    out.push(item);
+  }
+  return out;
 }
 
 function stylesFromFile(body: unknown): DiscoveredStyle[] {
