@@ -2,6 +2,21 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.14.4",
+    date: "Dec 17, 2026",
+    tag: "patch",
+    summary: "Figma import reads the whole file in one request, so nested components are not missed.",
+    changes: [
+      {
+        type: "fixed",
+        items: [
+          "Discover asks Figma for the full file once, then walks every layer. A frame, section, or group no longer hides the components inside it when that container comes back with an empty children list.",
+          "Variants stay under their component set. Published names still win when the same component is also in the file, and a pasted link still imports the whole file.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.14.3",
     date: "Dec 17, 2026",
     tag: "patch",
