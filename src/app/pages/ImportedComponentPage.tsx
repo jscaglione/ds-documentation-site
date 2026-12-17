@@ -1,7 +1,20 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
+import { useEditMode } from "../contexts/EditModeContext";
 import { ResyncPanel, SyncBadge } from "../components/ResyncPanel";
+import { ImportedComponentArticle, type ImportedProseSaveStatus } from "../components/ImportedComponentArticle";
+import {
+  forgetImportedProse,
+  readImportedProse,
+  rememberImportedProse,
+  subscribeDocComponentLabels,
+} from "../lib/docComponentLabels";
+import {
+  applyImportedProseEdit,
+  canEditImportedProse,
+  type ImportedProse,
+} from "../lib/docComponentProse";
 import {
   ComponentThumbnail,
   DocComponent,
@@ -13,33 +26,77 @@ import {
   setDocComponentPublished,
 } from "../lib/api";
 
-// Hand-rolled, not DocPage: DocPage embeds Storybook on every /components path.
-// Storybook links on imported pages are a later step.
+const EMPTY_PROSE: ImportedProse = { displayName: "", description: "", body: "" };
 
 export function ImportedComponentPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const { canEdit } = useAuth();
+  const { isEditing } = useEditMode();
+  const editable = canEditImportedProse(isEditing, canEdit);
   const navigate = useNavigate();
   const [load, setLoad] = useState<DocComponentLoad | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [description, setDescription] = useState("");
-  const [body, setBody] = useState("");
+  const [prose, setProse] = useState<ImportedProse>(EMPTY_PROSE);
+  const [resetKey, setResetKey] = useState(0);
   const [thumbs, setThumbs] = useState<ComponentThumbnail[]>([]);
   const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<ImportedProseSaveStatus>("idle");
+  const [saveMessage, setSaveMessage] = useState("");
   const [notice, setNotice] = useState("");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  const proseRef = useRef(prose);
+  const savedRef = useRef(prose);
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+  const saveGeneration = useRef(0);
+  const slugRef = useRef(slug);
+  proseRef.current = prose;
+  slugRef.current = slug;
+
+  useEffect(() => {
+    return subscribeDocComponentLabels(() => {
+      const cached = readImportedProse(slugRef.current);
+      if (!cached) return;
+      const current = proseRef.current;
+      const saved = savedRef.current;
+      const dirty =
+        current.displayName !== saved.displayName
+        || current.description !== saved.description
+        || current.body !== saved.body;
+      if (dirty) return;
+      if (
+        current.displayName === cached.displayName
+        && current.description === cached.description
+        && current.body === cached.body
+      ) return;
+      proseRef.current = cached;
+      savedRef.current = cached;
+      setProse(cached);
+      setResetKey(key => key + 1);
+    });
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     setLoad(null);
     setError(null);
+    setSaveStatus("idle");
+    setSaveMessage("");
+    setNotice("");
+    setConfirmDiscard(false);
     loadDocComponentBySlug(slug)
       .then(async result => {
         if (cancelled) return;
         setLoad(result);
         if (result.state !== "ready") return;
-        setDescription(textField(result.component.content.description));
-        setBody(textField(result.component.content.body));
+        const server = proseFrom(result.component);
+        // A title edited earlier in this visit wins over a row that has not caught up.
+        const next = readImportedProse(result.component.slug) ?? server;
+        savedRef.current = next;
+        proseRef.current = next;
+        setProse(next);
+        setResetKey(key => key + 1);
+        if (!readImportedProse(result.component.slug)) rememberImportedProse(result.component.slug, next);
         const images = await loadComponentThumbnails(result.component.id);
         if (!cancelled) setThumbs(images);
       })
@@ -81,17 +138,68 @@ export function ImportedComponentPage() {
     );
   }
 
-  async function saveProse() {
-    setSaving(true);
-    setNotice("");
-    try {
-      await saveDocComponentProse(component.id, { description, body });
-      setNotice("Saved. A later Figma refresh will not replace this text.");
-    } catch (e) {
-      setNotice(e instanceof Error ? e.message : "Could not save");
-    } finally {
-      setSaving(false);
+  function commitProse(field: keyof ImportedProse, value: string) {
+    const draft = { ...proseRef.current, [field]: value };
+    const result = applyImportedProseEdit(savedRef.current, draft);
+    const normalized =
+      result.prose.displayName !== draft.displayName ||
+      result.prose.description !== draft.description ||
+      result.prose.body !== draft.body;
+    proseRef.current = result.prose;
+    setProse(result.prose);
+    if (normalized) setResetKey(key => key + 1);
+    rememberImportedProse(component.slug, result.prose);
+
+    if (result.titleReverted && !result.changed) {
+      setSaveStatus("error");
+      setSaveMessage("A title is required. The previous title was kept.");
+      return;
     }
+    if (!result.changed) return;
+
+    const pending = {
+      id: component.id,
+      slug: component.slug,
+      prose: result.prose,
+      titleReverted: result.titleReverted,
+    };
+    const generation = ++saveGeneration.current;
+    if (slugRef.current === pending.slug) {
+      setSaveStatus("saving");
+      setSaveMessage("Saving…");
+    }
+    queueRef.current = queueRef.current.then(async () => {
+      const stillHere = () => slugRef.current === pending.slug && saveGeneration.current === generation;
+      try {
+        await saveDocComponentProse(pending.id, pending.prose);
+        rememberImportedProse(pending.slug, pending.prose);
+        if (slugRef.current !== pending.slug) return;
+        savedRef.current = pending.prose;
+        setLoad(prev => prev && prev.state === "ready"
+          ? {
+            state: "ready",
+            component: {
+              ...prev.component,
+              displayName: pending.prose.displayName,
+              content: {
+                ...prev.component.content,
+                description: pending.prose.description,
+                body: pending.prose.body,
+              },
+            },
+          }
+          : prev);
+        if (!stillHere()) return;
+        setSaveStatus("saved");
+        setSaveMessage(pending.titleReverted
+          ? "Saved. A title is required, so the previous title was kept."
+          : "Saved");
+      } catch (e) {
+        if (!stillHere()) return;
+        setSaveStatus("error");
+        setSaveMessage(e instanceof Error ? e.message : "Could not save. Your text is still here.");
+      }
+    });
   }
 
   async function discardDraft() {
@@ -99,6 +207,7 @@ export function ImportedComponentPage() {
     setNotice("");
     try {
       await figmaDiscardDrafts({ componentIds: [component.id] });
+      forgetImportedProse(component.slug);
       navigate("/components/drafts");
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Could not discard this draft");
@@ -116,6 +225,12 @@ export function ImportedComponentPage() {
         state: "ready",
         component: {
           ...component,
+          displayName: prose.displayName || component.displayName,
+          content: {
+            ...component.content,
+            description: prose.description,
+            body: prose.body,
+          },
           status: next ? "published" : "draft",
           publishedAt: next ? new Date().toISOString() : null,
         },
@@ -131,144 +246,111 @@ export function ImportedComponentPage() {
 
   return (
     <div>
-      <div style={{ paddingBottom: "2rem", borderBottom: "1px solid var(--border)", marginBottom: "2rem" }}>
-        <div className="flex items-center gap-3 flex-wrap" style={{ marginBottom: "0.75rem" }}>
-          <h1
-            style={{
-              fontFamily: "var(--font-sans)",
-              fontSize: "2rem",
-              fontWeight: 700,
-              letterSpacing: "-0.03em",
-              lineHeight: 1.2,
-              color: "var(--foreground)",
-              margin: 0,
-            }}
-          >
-            {component.displayName}
-          </h1>
-          {component.status === "draft" && (
-            <span
-              style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: "0.6875rem",
-                fontWeight: 700,
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
-                color: "#9A3412",
-                background: "#FFF7ED",
-                borderRadius: "var(--radius)",
-                padding: "2px 8px",
-              }}
-            >
-              Draft
-            </span>
-          )}
-          {canEdit && (
-            <button type="button" onClick={() => void togglePublished()} disabled={saving} style={quietButton}>
-              {component.status === "published" ? "Unpublish" : "Publish"}
-            </button>
-          )}
-          <SyncBadge status={component.syncStatus} checkedAt={component.lastCheckedAt} />
-          {canEdit && component.status === "draft" && (
-            <button type="button" onClick={() => setConfirmDiscard(true)} disabled={saving} style={quietButton}>
-              Discard draft
-            </button>
-          )}
-        </div>
-        {canEdit ? (
-          <textarea
-            value={description}
-            onChange={event => setDescription(event.target.value)}
-            rows={3}
-            style={fieldStyle}
-            aria-label="Overview"
-          />
-        ) : (
-          <p style={ledeStyle}>{description || "Imported from Figma. This page has no overview yet."}</p>
-        )}
-      </div>
-      {canEdit && component.figmaNodeId && (
-        <ResyncPanel componentIds={[component.id]} sourceId={component.figmaSourceId} />
+      <ImportedComponentArticle
+        displayName={prose.displayName}
+        description={prose.description}
+        body={prose.body}
+        editable={editable}
+        resetKey={resetKey}
+        saveStatus={saveStatus}
+        saveMessage={saveMessage}
+        imageUrl={image?.url}
+        onCommit={commitProse}
+        afterOverview={canEdit && component.figmaNodeId ? (
+          <ResyncPanel componentIds={[component.id]} sourceId={component.figmaSourceId} />
+        ) : null}
+        meta={
+          <>
+            {component.status === "draft" && <DraftBadge />}
+            {canEdit && (
+              <button type="button" onClick={() => void togglePublished()} disabled={saving} style={quietButton}>
+                {component.status === "published" ? "Unpublish" : "Publish"}
+              </button>
+            )}
+            <SyncBadge status={component.syncStatus} checkedAt={component.lastCheckedAt} />
+            {canEdit && component.status === "draft" && (
+              <button type="button" onClick={() => setConfirmDiscard(true)} disabled={saving} style={quietButton}>
+                Discard draft
+              </button>
+            )}
+            {canEdit && (
+              <Link to="/components/drafts" style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--primary)" }}>
+                All drafts
+              </Link>
+            )}
+          </>
+        }
+      />
+      {notice && (
+        <p style={{ ...ledeNotice, marginTop: "0.75rem" }}>{notice}</p>
       )}
-      {image?.url && (
-        <img
-          src={image.url}
-          alt=""
-          style={{
-            maxWidth: "100%",
-            height: "auto",
-            border: "1px solid var(--border)",
-            borderRadius: "var(--radius)",
-            background: "var(--muted)",
-            marginBottom: "1.5rem",
-          }}
-        />
-      )}
-      {canEdit ? (
-        <div className="flex flex-col gap-3">
-          <textarea
-            value={body}
-            onChange={event => setBody(event.target.value)}
-            rows={8}
-            placeholder="Usage notes. This text stays when Figma data is refreshed."
-            style={fieldStyle}
-            aria-label="Usage notes"
-          />
-          <div className="flex items-center gap-3">
-            <button type="button" onClick={() => void saveProse()} disabled={saving} style={quietButton}>
-              {saving ? "Saving…" : "Save text"}
-            </button>
-            <Link to="/components/drafts" style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--primary)" }}>
-              All drafts
-            </Link>
-          </div>
-          {notice && <p style={ledeStyle}>{notice}</p>}
-          {confirmDiscard && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(15, 23, 42, 0.45)" }}>
-              <div role="dialog" aria-modal="true" aria-labelledby="discard-draft-title" className="p-5" style={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: "var(--radius)", maxWidth: "420px" }}>
-                <h2 id="discard-draft-title" style={{ fontFamily: "var(--font-sans)", fontSize: "1.15rem", fontWeight: 700, color: "var(--foreground)", margin: "0 0 0.5rem" }}>
-                  Discard this draft?
-                </h2>
-                <p style={ledeStyle}>
-                  {component.displayName} and its stored thumbnails will be deleted. Published pages are not affected. This cannot be undone.
-                </p>
-                <div className="flex items-center gap-2 mt-4">
-                  <button type="button" onClick={() => setConfirmDiscard(false)} style={quietButton}>Cancel</button>
-                  <button type="button" onClick={() => void discardDraft()} disabled={saving} style={quietButton}>
-                    {saving ? "Discarding…" : "Discard draft"}
-                  </button>
-                </div>
-              </div>
+      {confirmDiscard && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(15, 23, 42, 0.45)" }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="discard-draft-title" className="p-5" style={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: "var(--radius)", maxWidth: "420px" }}>
+            <h2 id="discard-draft-title" style={{ fontFamily: "var(--font-sans)", fontSize: "1.15rem", fontWeight: 700, color: "var(--foreground)", margin: "0 0 0.5rem" }}>
+              Discard this draft?
+            </h2>
+            <p style={ledeNotice}>
+              {prose.displayName || component.displayName} and its stored thumbnails will be deleted. Published pages are not affected. This cannot be undone.
+            </p>
+            <div className="flex items-center gap-2 mt-4">
+              <button type="button" onClick={() => setConfirmDiscard(false)} style={quietButton}>Cancel</button>
+              <button type="button" onClick={() => void discardDraft()} disabled={saving} style={quietButton}>
+                {saving ? "Discarding…" : "Discard draft"}
+              </button>
             </div>
-          )}
+          </div>
         </div>
-      ) : (
-        body && <p style={{ ...ledeStyle, color: "var(--foreground)", whiteSpace: "pre-wrap" }}>{body}</p>
       )}
     </div>
   );
 }
 
-const ledeStyle: CSSProperties = {
+function proseFrom(component: DocComponent): ImportedProse {
+  return {
+    displayName: component.displayName.trim() || "Component",
+    description: textField(component.content.description),
+    body: textField(component.content.body),
+  };
+}
+
+function visibleComponent(component: DocComponent, canEdit: boolean): DocComponent | null {
+  if (component.status === "draft" && !canEdit) return null;
+  return component;
+}
+
+function textField(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+function DraftBadge() {
+  return (
+    <span
+      style={{
+        fontFamily: "var(--font-mono)",
+        fontSize: "0.6875rem",
+        fontWeight: 700,
+        letterSpacing: "0.06em",
+        textTransform: "uppercase",
+        color: "#9A3412",
+        background: "#FFF7ED",
+        borderRadius: "var(--radius)",
+        padding: "2px 8px",
+        marginTop: "0.35rem",
+      }}
+    >
+      Draft
+    </span>
+  );
+}
+
+const ledeNotice: CSSProperties = {
   fontFamily: "var(--font-sans)",
   fontSize: "1rem",
   color: "var(--muted-foreground)",
   lineHeight: 1.65,
   margin: 0,
   maxWidth: "62ch",
-};
-
-const fieldStyle: CSSProperties = {
-  fontFamily: "var(--font-sans)",
-  fontSize: "0.9375rem",
-  color: "var(--foreground)",
-  background: "var(--input-background)",
-  border: "1px solid var(--border)",
-  borderRadius: "var(--radius)",
-  padding: "10px 12px",
-  width: "100%",
-  maxWidth: "68ch",
-  lineHeight: 1.6,
 };
 
 const quietButton: CSSProperties = {
@@ -281,16 +363,8 @@ const quietButton: CSSProperties = {
   borderRadius: "var(--radius)",
   padding: "5px 10px",
   cursor: "pointer",
+  marginTop: "0.35rem",
 };
-
-function visibleComponent(component: DocComponent, canEdit: boolean): DocComponent | null {
-  if (component.status === "draft" && !canEdit) return null;
-  return component;
-}
-
-function textField(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
 
 function Message({ title, body }: { title: string; body: string }) {
   return (

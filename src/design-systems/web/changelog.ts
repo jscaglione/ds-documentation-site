@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.14.5",
+    date: "Dec 17, 2026",
+    tag: "patch",
+    summary: "Imported component pages edit the title, overview, and usage notes in edit mode.",
+    changes: [
+      {
+        type: "changed",
+        items: [
+          "An imported component page reads like the other docs: title, overview, and usage notes. The text boxes and Save text button stay off the page until Edit is on.",
+          "In edit mode, an editor can change the title, overview, and usage notes in place. Leaving a field saves it. The page address stays the same, and other stored fields stay as they are.",
+          "A blank title is not saved; the previous title stays. The drafts list picks up the new title without a reload. Viewers cannot edit.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.14.3",
     date: "Dec 17, 2026",
     tag: "patch",

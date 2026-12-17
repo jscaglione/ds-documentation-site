@@ -1,6 +1,7 @@
 import { supabase, isSupabaseConfigured, Profile, UserRole } from "./supabase";
 import type { AddedNavItem, FigmaBlock, StorybookBlock } from "../contexts/EditModeContext";
 import type { DiscoverResult, PreviewComponent } from "./figma/discover";
+import { saveDocComponentProseTo, type ImportedProse } from "./docComponentProse";
 
 export type {
   DiscoveredComponent,
@@ -569,16 +570,32 @@ export async function loadComponentThumbnails(componentId: string): Promise<Comp
   return thumbs;
 }
 
-export async function saveDocComponentProse(
-  id: string,
-  content: { description: string; body: string },
-): Promise<void> {
+/**
+ * Saves the page title and prose. Reads `content` first and writes `description`
+ * and `body` back onto that object, so other content keys stay. Slug, name,
+ * props, variants, and publish status are not in the update.
+ */
+export async function saveDocComponentProse(id: string, prose: ImportedProse): Promise<void> {
   if (!supabase) throw new Error("Supabase is not configured");
-  const { error } = await supabase
-    .from("doc_components")
-    .update({ content })
-    .eq("id", id);
-  if (error) throw new Error(error.message);
+  const client = supabase;
+  await saveDocComponentProseTo({
+    async readContent(componentId) {
+      const { data, error } = await client
+        .from("doc_components")
+        .select("content")
+        .eq("id", componentId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return data?.content;
+    },
+    async writeUpdate(componentId, update) {
+      const { error } = await client
+        .from("doc_components")
+        .update(update)
+        .eq("id", componentId);
+      if (error) throw new Error(error.message);
+    },
+  }, id, prose);
 }
 
 export async function setDocComponentPublished(id: string, published: boolean): Promise<void> {
