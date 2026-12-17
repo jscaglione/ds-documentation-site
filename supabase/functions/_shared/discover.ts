@@ -3,10 +3,10 @@
 // Edge Function deploys only bundle supabase/functions. Keep the two files the same.
 // This module does not retry. A 429 throws with Retry-After and stops the sequence.
 //
-// Published /components and /component_sets omit local components. The file
-// tree is always read and merged with those lists. depth=2 returns pages and
-// their top-level layers; frames, sections, and groups below that are expanded
-// one level at a time. Component and component-set interiors are not fetched.
+// Published /components and /component_sets omit local components. One
+// GET /v1/files/:key (no depth, no ids) returns the full document. That tree
+// is walked and merged with those lists. Component and component-set interiors
+// are not walked, so variants are not listed again on their own.
 
 import { figmaApiError } from "./figmaApiError.ts";
 import { nextAvailableComponent, type TakenComponentNames } from "./componentName.ts";
@@ -73,9 +73,6 @@ export class FigmaRequestError extends Error {
 }
 
 const NODE_BATCH = 20;
-/** Containers expanded per /nodes call while looking for nested components. */
-const STRUCTURE_BATCH = 20;
-const CONTAINER_TYPES = new Set(["DOCUMENT", "CANVAS", "FRAME", "SECTION", "GROUP"]);
 
 export async function discoverFigmaFile(
   fileKey: string,
@@ -93,7 +90,7 @@ export async function discoverFigmaFile(
   // One file read, even when published styles exist. /styles omits local styles.
   // The same read supplies local components the published endpoints skip.
   const file = await get(wholeFilePath(nodeId));
-  const local = await localComponents(file, get);
+  const local = localComponents(file);
   const styles = mergeStyles(publishedStyles, stylesFromFile(file));
 
   let source: DiscoverResult["source"] = "library";
@@ -111,9 +108,9 @@ export async function discoverFigmaFile(
   };
 }
 
-/** Pages and the top-level layer on each page, for the whole file. */
+/** The whole file. A pasted node-id selects a layer in Figma and is ignored. */
 function wholeFilePath(_nodeId: string | null): string {
-  return "?depth=2";
+  return "";
 }
 
 export async function previewFigmaNodes(
@@ -273,35 +270,10 @@ interface ComponentLists {
   sets: LibraryComponent[];
 }
 
-async function localComponents(
-  file: unknown,
-  get: (path: string) => Promise<unknown>,
-): Promise<ComponentLists> {
+function localComponents(file: unknown): ComponentLists {
   const found: ComponentLists = { components: [], sets: [] };
-  const queue: string[] = [];
-  const queued = new Set<string>();
-  const enqueue = (id: string) => {
-    if (!id || queued.has(id)) return;
-    queued.add(id);
-    queue.push(id);
-  };
   addFileMaps(file, found);
-  absorbNode(asRecord(file)?.document, found, enqueue);
-
-  while (queue.length > 0) {
-    const batch = queue.splice(0, STRUCTURE_BATCH);
-    const ids = batch.map(id => encodeURIComponent(id)).join(",");
-    // depth=1 counts from the container, so only its immediate children come back.
-    // Component interiors and variant layers stay out of this payload.
-    const body = await get(`/nodes?ids=${ids}&depth=1`);
-    addFileMaps(body, found);
-    const nodes = asRecord(asRecord(body)?.nodes) ?? {};
-    for (const value of Object.values(nodes)) {
-      const entry = asRecord(value);
-      addFileMaps(entry, found);
-      absorbNode(asRecord(entry?.document), found, enqueue);
-    }
-  }
+  walkDocument(asRecord(file)?.document, found);
   return found;
 }
 
@@ -332,11 +304,8 @@ function mapFileComponentRecord(value: unknown): LibraryComponent[] {
   return items;
 }
 
-function absorbNode(
-  node: unknown,
-  found: ComponentLists,
-  enqueue: (id: string) => void,
-) {
+/** Every layer, at any depth. Component interiors stay closed so variants are not listed twice. */
+function walkDocument(node: unknown, found: ComponentLists) {
   const row = asRecord(node);
   if (!row) return;
   const type = text(row.type);
@@ -357,13 +326,9 @@ function absorbNode(
     }
     return;
   }
-  if (!CONTAINER_TYPES.has(type)) return;
-  if (Array.isArray(row.children)) {
-    for (const child of row.children) absorbNode(child, found, enqueue);
-    return;
-  }
-  // Children were cut off by depth. An empty container comes back as children: [].
-  if (nodeId && type !== "DOCUMENT") enqueue(nodeId);
+  // A full file read includes children. An empty container is children: [], not a missing list.
+  if (!Array.isArray(row.children)) return;
+  for (const child of row.children) walkDocument(child, found);
 }
 
 /** Published rows win on a shared node id. Local rows fill ids the library left out. */

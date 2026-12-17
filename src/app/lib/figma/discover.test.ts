@@ -1,7 +1,11 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { discoverFigmaFile, FigmaRequestError, previewFigmaNodes } from "./discover";
 
 const FILE = "Abcdefghijklmnop123456";
+const FILE_URL = `https://api.figma.com/v1/files/${FILE}`;
 
 function jsonResponse(body: unknown, status = 200, headers?: Record<string, string>): Response {
   return new Response(JSON.stringify(body), {
@@ -10,15 +14,15 @@ function jsonResponse(body: unknown, status = 200, headers?: Record<string, stri
   });
 }
 
-function nodeIds(url: string): string[] {
-  const ids = new URL(url).searchParams.get("ids") ?? "";
-  return ids.split(",").filter(Boolean).map(id => decodeURIComponent(id));
+function assertOneFileRead(calls: string[]) {
+  expect(calls.filter(url => url === FILE_URL)).toEqual([FILE_URL]);
+  expect(calls.some(url => url.includes("depth=") || url.includes("/nodes"))).toBe(false);
 }
 
 function routes(map: Record<string, Response | (() => Response)>): typeof fetch {
   return async input => {
     const url = String(input);
-    const key = Object.keys(map).find(part => url.includes(part));
+    const key = Object.keys(map).find(part => part.startsWith("http") ? url === part : url.includes(part));
     if (!key) return jsonResponse({ error: `unexpected ${url}` }, 500);
     const found = map[key];
     return typeof found === "function" ? found() : found;
@@ -62,7 +66,7 @@ describe("discoverFigmaFile", () => {
           },
         });
       }
-      if (url.includes("depth=2")) {
+      if (url === FILE_URL) {
         return jsonResponse({
           styles: {
             "2:1": { name: "Color/Primary", styleType: "FILL", description: "Brand" },
@@ -74,9 +78,13 @@ describe("discoverFigmaFile", () => {
     };
 
     const result = await discoverFigmaFile(FILE, "token", fetchImpl);
-    expect(calls).toHaveLength(4);
-    expect(calls.some(url => url === `https://api.figma.com/v1/files/${FILE}?depth=2`)).toBe(true);
-    expect(calls.some(url => /[?&]ids=/.test(url))).toBe(false);
+    expect(calls).toEqual([
+      `${FILE_URL}/components`,
+      `${FILE_URL}/component_sets`,
+      `${FILE_URL}/styles`,
+      FILE_URL,
+    ]);
+    assertOneFileRead(calls);
     expect(result.source).toBe("library");
     expect(result.components).toEqual([
       { nodeId: "1:1", name: "Button", description: "Actions", kind: "component_set" },
@@ -96,7 +104,7 @@ describe("discoverFigmaFile", () => {
       "/components": jsonResponse({ meta: { components: [] } }),
       "/component_sets": jsonResponse({ meta: { component_sets: [] } }),
       "/styles": jsonResponse({ meta: { styles: [] } }),
-      "depth=2": () => {
+      [FILE_URL]: () => {
         calls.push("file");
         return jsonResponse({
           components: {},
@@ -128,7 +136,7 @@ describe("discoverFigmaFile", () => {
     };
 
     const result = await discoverFigmaFile(FILE, "token", wrapped);
-    expect(calls.some(url => url.includes("depth=2"))).toBe(true);
+    assertOneFileRead(calls);
     expect(result.source).toBe("file");
     expect(result.components).toEqual([
       { nodeId: "3:2", name: "Badge", description: "", kind: "component" },
@@ -144,7 +152,7 @@ describe("discoverFigmaFile", () => {
       "/components": jsonResponse({ meta: { components: [] } }),
       "/component_sets": jsonResponse({ meta: { component_sets: [] } }),
       "/styles": jsonResponse({ meta: { styles: [{ node_id: "9:1", name: "Type", style_type: "TEXT" }] } }),
-      "depth=2": jsonResponse({
+      [FILE_URL]: jsonResponse({
         componentSets: {
           "5:1": { name: "Button", description: "Set" },
         },
@@ -172,7 +180,7 @@ describe("discoverFigmaFile", () => {
         const key = url.endsWith("/component_sets") ? "component_sets" : url.endsWith("/styles") ? "styles" : "components";
         return jsonResponse({ meta: { [key]: [] } });
       }
-      if (url.includes("?depth=2")) {
+      if (url === FILE_URL) {
         return jsonResponse({
           components: {
             "3:2": { name: "Badge", description: "From map" },
@@ -190,109 +198,83 @@ describe("discoverFigmaFile", () => {
                 name: "Components",
                 children: [
                   { id: "3:1", type: "COMPONENT", name: "Avatar", description: "" },
-                  { id: "4:1", type: "SECTION", name: "Library" },
+                  { id: "4:0", type: "FRAME", name: "Empty frame", children: [] },
+                  { id: "4:8", type: "RECTANGLE", name: "Swatch" },
+                  {
+                    id: "4:1",
+                    type: "SECTION",
+                    name: "Library",
+                    children: [
+                      { id: "5:0", type: "SECTION", name: "Empty section", children: [] },
+                      {
+                        id: "5:1",
+                        type: "FRAME",
+                        name: "Controls",
+                        children: [
+                          { id: "6:0", type: "GROUP", name: "Empty group", children: [] },
+                          {
+                            id: "6:1",
+                            type: "GROUP",
+                            name: "Inner",
+                            children: [
+                              {
+                                id: "7:1",
+                                type: "COMPONENT_SET",
+                                name: "Card",
+                                description: "Surface",
+                                children: [
+                                  { id: "7:2", type: "COMPONENT", name: "State=Active", componentSetId: "7:1" },
+                                  { id: "7:3", type: "COMPONENT", name: "State=Idle", componentSetId: "7:1" },
+                                ],
+                              },
+                            ],
+                          },
+                        ],
+                      },
+                      {
+                        id: "5:2",
+                        type: "FRAME",
+                        name: "Status",
+                        children: [
+                          { id: "7:4", type: "COMPONENT", name: "Pin", description: "Mark" },
+                          {
+                            id: "9:1",
+                            type: "BOOLEAN_OPERATION",
+                            name: "Union",
+                            children: [
+                              { id: "9:2", type: "COMPONENT", name: "Stamp", description: "Deep" },
+                            ],
+                          },
+                        ],
+                      },
+                    ],
+                  },
                 ],
               },
             ],
           },
         });
       }
-      if (url.includes("/nodes?")) {
-        expect(url).toContain("depth=1");
-        expect(url).not.toContain("geometry=");
-        const ids = nodeIds(url);
-        if (ids.length === 1 && ids[0] === "4:1") {
-          return jsonResponse({
-            nodes: {
-              "4:1": {
-                document: {
-                  id: "4:1",
-                  type: "SECTION",
-                  name: "Library",
-                  children: [
-                    { id: "5:1", type: "FRAME", name: "Controls" },
-                    { id: "5:2", type: "FRAME", name: "Status" },
-                  ],
-                },
-              },
-            },
-          });
-        }
-        if (ids.includes("5:1") && ids.includes("5:2")) {
-          return jsonResponse({
-            nodes: {
-              "5:1": {
-                document: {
-                  id: "5:1",
-                  type: "FRAME",
-                  name: "Controls",
-                  children: [
-                    { id: "6:1", type: "GROUP", name: "Inner" },
-                  ],
-                },
-              },
-              "5:2": {
-                document: {
-                  id: "5:2",
-                  type: "FRAME",
-                  name: "Status",
-                  children: [
-                    { id: "7:4", type: "COMPONENT", name: "Pin", description: "Mark" },
-                  ],
-                },
-              },
-            },
-          });
-        }
-        if (ids.length === 1 && ids[0] === "6:1") {
-          return jsonResponse({
-            nodes: {
-              "6:1": {
-                document: {
-                  id: "6:1",
-                  type: "GROUP",
-                  name: "Inner",
-                  children: [
-                    {
-                      id: "7:1",
-                      type: "COMPONENT_SET",
-                      name: "Card",
-                      description: "Surface",
-                      children: [
-                        { id: "7:2", type: "COMPONENT", name: "State=Active", componentSetId: "7:1" },
-                        { id: "7:3", type: "COMPONENT", name: "State=Idle", componentSetId: "7:1" },
-                      ],
-                    },
-                  ],
-                },
-              },
-            },
-          });
-        }
-        return jsonResponse({ unexpected: ids }, 500);
-      }
       return jsonResponse({ unexpected: url }, 500);
     };
 
     const result = await discoverFigmaFile(FILE, "token", fetchImpl);
-    const nodeCalls = calls.filter(url => url.includes("/nodes?"));
-    expect(nodeCalls).toHaveLength(3);
-    expect(nodeIds(nodeCalls[0])).toEqual(["4:1"]);
-    expect(nodeIds(nodeCalls[1]).sort()).toEqual(["5:1", "5:2"]);
-    expect(nodeIds(nodeCalls[2])).toEqual(["6:1"]);
-    expect(nodeCalls.join(" ")).not.toContain("7%3A");
+    assertOneFileRead(calls);
     expect(result.source).toBe("file");
     expect(result.components).toEqual([
       { nodeId: "3:1", name: "Avatar", description: "", kind: "component" },
       { nodeId: "3:2", name: "Badge", description: "From map", kind: "component" },
       { nodeId: "7:1", name: "Card", description: "Surface", kind: "component_set" },
       { nodeId: "7:4", name: "Pin", description: "Mark", kind: "component" },
+      { nodeId: "9:2", name: "Stamp", description: "Deep", kind: "component" },
     ]);
   });
 
   it("merges published and local components, dedupes them, and hides variants of a present set", async () => {
+    const calls: string[] = [];
     const fetchImpl: typeof fetch = async input => {
       const url = String(input);
+      calls.push(url);
       if (url.endsWith("/components")) {
         return jsonResponse({
           meta: {
@@ -319,8 +301,7 @@ describe("discoverFigmaFile", () => {
           meta: { styles: [{ node_id: "2:1", name: "Color/Primary", style_type: "FILL" }] },
         });
       }
-      if (url.includes("?depth=2")) {
-        expect(url).toBe(`https://api.figma.com/v1/files/${FILE}?depth=2`);
+      if (url === FILE_URL) {
         return jsonResponse({
           components: {
             "1:2": { name: "Icon", description: "Local glyph" },
@@ -344,63 +325,43 @@ describe("discoverFigmaFile", () => {
                 children: [
                   { id: "1:2", type: "COMPONENT", name: "Icon", description: "Local glyph" },
                   { id: "1:1", type: "COMPONENT_SET", name: "Button", description: "Local actions" },
-                  { id: "4:1", type: "SECTION", name: "Nested" },
+                  { id: "4:0", type: "FRAME", name: "Empty", children: [] },
+                  {
+                    id: "4:1",
+                    type: "SECTION",
+                    name: "Nested",
+                    children: [
+                      {
+                        id: "5:1",
+                        type: "FRAME",
+                        name: "More",
+                        children: [
+                          { id: "8:4", type: "COMPONENT", name: "Chip", description: "Small" },
+                          {
+                            id: "8:1",
+                            type: "COMPONENT_SET",
+                            name: "Tabs",
+                            description: "Switch",
+                            children: [
+                              { id: "8:2", type: "COMPONENT", name: "State=Active", description: "variant", componentSetId: "8:1" },
+                              { id: "8:3", type: "COMPONENT", name: "State=Idle", description: "", componentSetId: "8:1" },
+                            ],
+                          },
+                        ],
+                      },
+                    ],
+                  },
                 ],
               },
             ],
           },
         });
       }
-      if (url.includes("/nodes?")) {
-        const ids = nodeIds(url);
-        if (ids.length === 1 && ids[0] === "4:1") {
-          return jsonResponse({
-            nodes: {
-              "4:1": {
-                document: {
-                  id: "4:1",
-                  type: "SECTION",
-                  name: "Nested",
-                  children: [
-                    { id: "5:1", type: "FRAME", name: "More" },
-                  ],
-                },
-              },
-            },
-          });
-        }
-        if (ids.length === 1 && ids[0] === "5:1") {
-          return jsonResponse({
-            nodes: {
-              "5:1": {
-                document: {
-                  id: "5:1",
-                  type: "FRAME",
-                  name: "More",
-                  children: [
-                    { id: "8:4", type: "COMPONENT", name: "Chip", description: "Small" },
-                    {
-                      id: "8:1",
-                      type: "COMPONENT_SET",
-                      name: "Tabs",
-                      description: "Switch",
-                      children: [
-                        { id: "8:2", type: "COMPONENT", name: "State=Active", description: "variant", componentSetId: "8:1" },
-                        { id: "8:3", type: "COMPONENT", name: "State=Idle", description: "", componentSetId: "8:1" },
-                      ],
-                    },
-                  ],
-                },
-              },
-            },
-          });
-        }
-        return jsonResponse({ unexpected: ids }, 500);
-      }
       return jsonResponse({ unexpected: url }, 500);
     };
 
     const result = await discoverFigmaFile(FILE, "token", fetchImpl);
+    assertOneFileRead(calls);
     expect(result.source).toBe("library");
     expect(result.components).toEqual([
       { nodeId: "1:1", name: "Button", description: "Actions", kind: "component_set" },
@@ -421,7 +382,7 @@ describe("discoverFigmaFile", () => {
         const key = url.endsWith("/component_sets") ? "component_sets" : url.endsWith("/styles") ? "styles" : "components";
         return jsonResponse({ meta: { [key]: [] } });
       }
-      if (url.includes("?depth=2")) {
+      if (url === FILE_URL) {
         return jsonResponse({
           document: { id: "0:0", type: "DOCUMENT", children: [] },
           components: {},
@@ -434,45 +395,37 @@ describe("discoverFigmaFile", () => {
 
     const result = await discoverFigmaFile(FILE, "token", fetchImpl, "12:34");
     expect(result.components).toEqual([]);
-    expect(calls.some(url => url === `https://api.figma.com/v1/files/${FILE}?depth=2`)).toBe(true);
-    expect(calls.some(url => url.includes("12:34") || url.includes("12%3A34") || url.includes("ids="))).toBe(false);
+    assertOneFileRead(calls);
+    expect(calls.some(url => url.includes("12:34") || url.includes("12%3A34") || url.includes("ids=") || url.includes("?"))).toBe(false);
   });
 
-  it("stops expansion when a nested read is rate limited", async () => {
-    let nodeCalls = 0;
+  it("throws on 429 from the file read and does not retry or call /nodes", async () => {
+    const calls: string[] = [];
     const fetchImpl: typeof fetch = async input => {
       const url = String(input);
+      calls.push(url);
       if (url.endsWith("/components") || url.endsWith("/component_sets") || url.endsWith("/styles")) {
         const key = url.endsWith("/component_sets") ? "component_sets" : url.endsWith("/styles") ? "styles" : "components";
         return jsonResponse({ meta: { [key]: [] } });
       }
-      if (url.includes("?depth=2")) {
-        return jsonResponse({
-          document: {
-            id: "0:0",
-            type: "DOCUMENT",
-            children: [
-              {
-                id: "0:1",
-                type: "CANVAS",
-                children: [
-                  { id: "4:1", type: "FRAME", name: "Nested" },
-                  { id: "4:2", type: "FRAME", name: "Also nested" },
-                ],
-              },
-            ],
-          },
-        });
+      if (url === FILE_URL) {
+        return new Response("rate", { status: 429, headers: { "Retry-After": "5" } });
       }
-      nodeCalls += 1;
-      return new Response("rate", { status: 429, headers: { "Retry-After": "5" } });
+      return jsonResponse({ unexpected: url }, 500);
     };
 
     await expect(discoverFigmaFile(FILE, "token", fetchImpl)).rejects.toMatchObject({
+      name: "FigmaRequestError",
       status: 429,
       retryAfter: "5",
+      message: "Figma rate limit reached. Retry after 5.",
     });
-    expect(nodeCalls).toBe(1);
+    expect(calls).toEqual([
+      `${FILE_URL}/components`,
+      `${FILE_URL}/component_sets`,
+      `${FILE_URL}/styles`,
+      FILE_URL,
+    ]);
   });
 
   it("stops on 429 and does not call the rest of the library", async () => {
@@ -505,6 +458,13 @@ describe("discoverFigmaFile", () => {
       message: expect.stringMatching(/denied access \(403\)/),
     });
     expect(calls).toBe(1);
+  });
+
+  it("keeps the edge function copy byte-identical", () => {
+    const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
+    expect(readFileSync(resolve(root, "supabase/functions/_shared/discover.ts"), "utf8")).toBe(
+      readFileSync(resolve(root, "src/app/lib/figma/discover.ts"), "utf8"),
+    );
   });
 });
 
