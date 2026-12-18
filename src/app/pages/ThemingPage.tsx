@@ -1,4 +1,6 @@
 import { DocPage, DocSection, CodeBlock } from "../components/DocPage";
+import { EditableText } from "../components/EditableText";
+import { fieldEditKey } from "../lib/docEdits";
 
 export function ThemingPage() {
   return (
@@ -148,7 +150,9 @@ export function ThemingPage() {
                     </code>
                   </td>
                   <td style={{ padding: "10px 16px", fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--foreground)" }}>
-                    {row.usage}
+                    <EditableText id={fieldEditKey("theming", "token", row.token, "usage")} as="span">
+                      {row.usage}
+                    </EditableText>
                   </td>
                 </tr>
               ))}

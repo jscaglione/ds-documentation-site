@@ -1,5 +1,6 @@
-import { useRef, useEffect, ElementType, CSSProperties, KeyboardEvent } from "react";
+import { useRef, useEffect, ElementType, CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import { useEditMode } from "../contexts/EditModeContext";
+import { shouldCommitOnEnter } from "../lib/docEdits";
 
 // Single-line tags where Enter should be suppressed
 const SINGLE_LINE_TAGS = new Set(["h1", "h2", "h3", "h4", "h5", "h6", "span", "label", "button"]);
@@ -37,7 +38,7 @@ export function EditableText({
   if (!isEditing) {
     return (
       // @ts-ignore — dynamic tag
-      <Tag id={domId} style={style} className={className}>
+      <Tag id={domId} data-edit-id={id} style={style} className={className}>
         {content}
       </Tag>
     );
@@ -108,12 +109,26 @@ function EditableNode({
   }, []); // Only on mount
 
   function handleKeyDown(e: KeyboardEvent<HTMLElement>) {
-    if (isSingleLine && e.key === "Enter") {
+    if (shouldCommitOnEnter(
+      { key: e.key, isComposing: e.nativeEvent.isComposing, keyCode: e.keyCode },
+      isSingleLine,
+    )) {
       e.preventDefault();
-      (e.currentTarget as HTMLElement).blur();
+      e.currentTarget.blur();
     }
-    if (e.key === "Escape") {
-      (e.currentTarget as HTMLElement).blur();
+    if (e.key === "Escape" && !e.nativeEvent.isComposing) {
+      e.currentTarget.blur();
+    }
+    // A parent button or link must not see the keystroke and activate.
+    e.stopPropagation();
+  }
+
+  function handleClick(e: MouseEvent<HTMLElement>) {
+    // Clicks inside a link or button would navigate or toggle while the caret is up.
+    const host = e.currentTarget.closest("a, button");
+    if (host && host !== e.currentTarget) {
+      e.preventDefault();
+      e.stopPropagation();
     }
   }
 
@@ -157,6 +172,7 @@ function EditableNode({
     <Tag
       ref={ref}
       id={domId}
+      data-edit-id={id}
       contentEditable
       suppressContentEditableWarning
       spellCheck
@@ -167,6 +183,9 @@ function EditableNode({
         transition: "background 0.1s, box-shadow 0.1s",
         caretColor: "var(--primary)",
         minWidth: "1ch",
+        // A parent `user-select: none` (nav rows) must not block the caret.
+        userSelect: "text",
+        WebkitUserSelect: "text",
         // Preserve whitespace in blocks
         whiteSpace: tagName === "p" || tagName === "div" ? "pre-wrap" : undefined,
       }}
@@ -174,6 +193,7 @@ function EditableNode({
       onFocus={handleFocus}
       onBlur={handleBlur}
       onKeyDown={handleKeyDown}
+      onClick={handleClick}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     />

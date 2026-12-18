@@ -6,6 +6,7 @@ import { useSegment } from "../contexts/SegmentContext";
 import { useEditMode } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { EditableText } from "./EditableText";
+import { navLabelId, navSectionId } from "../lib/docEdits";
 import { SEGMENTS } from "./segment-data";
 import { NavLayout, usePrefersReducedMotion } from "../hooks/useNavLayout";
 import { useOverlayDialog } from "../hooks/useOverlayDialog";
@@ -159,16 +160,6 @@ const drawerLinkStyle: CSSProperties = {
   textDecoration: "none",
   textAlign: "left",
 };
-
-/** Stable key for a nav item's label edit. */
-function navLabelId(path: string) {
-  return `nav-label-${path}`;
-}
-
-/** Stable key for a section title edit. */
-function navSectionId(segmentId: string, title: string) {
-  return `nav-section-${segmentId}-${title.toLowerCase().replace(/\s+/g, "-")}`;
-}
 
 export function Sidebar({
   layout,

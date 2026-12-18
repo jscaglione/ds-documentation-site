@@ -1,4 +1,6 @@
-import { DocPage, DocSection, CodeBlock } from "../components/DocPage";
+import { DocPage, DocSection, DocBulletList, CodeBlock } from "../components/DocPage";
+import { EditableText } from "../components/EditableText";
+import { fieldEditKey } from "../lib/docEdits";
 import {
   ArrowRight, Check, ChevronDown, ChevronRight, Copy, Download, Edit,
   ExternalLink, Eye, EyeOff, Filter, Grid, Info, Link, Lock, Menu,
@@ -142,7 +144,9 @@ export function IconsPage() {
           </div>
         )}
         <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", marginTop: "8px" }}>
-          Click any icon to copy its JSX. Browse the full set at{" "}
+          <EditableText id={fieldEditKey("icons", "library-hint")} as="span">
+            Click any icon to copy its JSX. Browse the full set at
+          </EditableText>{" "}
           <a href="https://lucide.dev" target="_blank" rel="noopener noreferrer" style={{ color: "var(--primary)" }}>lucide.dev ↗</a>
         </p>
       </DocSection>
@@ -179,22 +183,16 @@ export function IconsPage() {
       </DocSection>
 
       <DocSection id="guidelines" title="Guidelines">
-        <ul
-          style={{
-            fontFamily: "var(--font-sans)",
-            fontSize: "0.9375rem",
-            lineHeight: 1.7,
-            color: "var(--foreground)",
-            paddingLeft: "1.25rem",
-            margin: 0,
-          }}
-        >
-          <li>Use 16px for inline icons paired with body text.</li>
-          <li>Use 20–24px for standalone action icons and empty states.</li>
-          <li>Never use icon-only buttons without an <code style={{ fontFamily: "var(--font-mono)", fontSize: "0.875rem", background: "var(--muted)", padding: "1px 4px", borderRadius: "2px" }}>aria-label</code>.</li>
-          <li>Icons inherit color by default — use <code style={{ fontFamily: "var(--font-mono)", fontSize: "0.875rem", background: "var(--muted)", padding: "1px 4px", borderRadius: "2px" }}>style color</code> only when the icon color differs from adjacent text.</li>
-          <li>Don't mix icon families. Stick to Lucide throughout the product.</li>
-        </ul>
+        <DocBulletList
+          id="guidelines"
+          items={[
+            "Use 16px for inline icons paired with body text.",
+            "Use 20–24px for standalone action icons and empty states.",
+            "Never use icon-only buttons without an aria-label.",
+            "Icons inherit color by default — use a style color only when the icon color differs from adjacent text.",
+            "Don't mix icon families. Stick to Lucide throughout the product.",
+          ]}
+        />
       </DocSection>
     </DocPage>
   );

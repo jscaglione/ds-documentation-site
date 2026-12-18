@@ -1,4 +1,6 @@
 import { DocPage, DocSection } from "../components/DocPage";
+import { EditableText } from "../components/EditableText";
+import { fieldEditKey } from "../lib/docEdits";
 import { FigmaColorTokens } from "../components/FigmaTokenSections";
 import { useState } from "react";
 
@@ -103,7 +105,9 @@ export function ColorsPage() {
         <div className="flex flex-col gap-6">
           {SEMANTIC_COLORS.map(group => (
             <div key={group.group}>
-              <p
+              <EditableText
+                id={fieldEditKey("colors", "group", group.group)}
+                as="p"
                 style={{
                   fontFamily: "var(--font-sans)",
                   fontSize: "0.6875rem",
@@ -115,7 +119,7 @@ export function ColorsPage() {
                 }}
               >
                 {group.group}
-              </p>
+              </EditableText>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                 {group.swatches.map(sw => (
                   <div
@@ -141,7 +145,9 @@ export function ColorsPage() {
                           color: "var(--foreground)",
                         }}
                       >
-                        {sw.name}
+                        <EditableText id={fieldEditKey("colors", "swatch", sw.name)} as="span">
+                          {sw.name}
+                        </EditableText>
                       </div>
                       <div style={{ fontFamily: "var(--font-mono)", fontSize: "0.6875rem", color: "var(--muted-foreground)" }}>
                         <CopyBadge text={`var(${sw.token})`} />
@@ -189,7 +195,9 @@ export function ColorsPage() {
                       color: isDark ? "rgba(255,255,255,0.9)" : "rgba(0,0,0,0.7)",
                     }}
                   >
-                    Blue {step.name}
+                    <EditableText id={fieldEditKey("colors", "palette", step.name)} as="span">
+                      {`Blue ${step.name}`}
+                    </EditableText>
                   </span>
                   {step.name === "600" && (
                     <span
@@ -205,7 +213,9 @@ export function ColorsPage() {
                         borderRadius: "2px",
                       }}
                     >
-                      Primary
+                      <EditableText id={fieldEditKey("colors", "palette", "primary-label")} as="span">
+                        Primary
+                      </EditableText>
                     </span>
                   )}
                 </div>
