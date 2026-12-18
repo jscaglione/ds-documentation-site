@@ -2,6 +2,21 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.15.0",
+    date: "Dec 17, 2026",
+    tag: "minor",
+    summary: "A local Figma plugin exports components and styles to JSON, and Import can save that file without calling Figma.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "figma-plugin/ loads in Figma Desktop from its manifest. It walks every page, lists component sets and components (variants stay under the set), and writes color, text, and effect values into a JSON file. The plugin does not call the Figma REST API.",
+          "Import has a JSON export tab. Upload the file or paste it, choose components and styles, and save them as drafts. A name that already exists gets the next free title and slug. Editors and admins only. No thumbnail is downloaded.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.14.5",
     date: "Dec 17, 2026",
     tag: "patch",
