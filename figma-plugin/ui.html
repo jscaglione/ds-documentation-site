@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Export for docs</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--figma-color-bg, #ffffff);
+      color: var(--figma-color-text, #1e1e1e);
+    }
+    main {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    p {
+      margin: 0;
+      font-size: 11px;
+      line-height: 1.45;
+      color: var(--figma-color-text-secondary, #666666);
+    }
+    .counts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .counts li {
+      border: 1px solid var(--figma-color-border, #e6e6e6);
+      border-radius: 6px;
+      padding: 8px;
+    }
+    .counts strong {
+      display: block;
+      font-size: 16px;
+      font-variant-numeric: tabular-nums;
+    }
+    .counts span {
+      font-size: 10px;
+      color: var(--figma-color-text-secondary, #666666);
+    }
+    pre {
+      margin: 0;
+      max-height: 280px;
+      overflow: auto;
+      padding: 8px;
+      border-radius: 6px;
+      border: 1px solid var(--figma-color-border, #e6e6e6);
+      background: var(--figma-color-bg-secondary, #f5f5f5);
+      color: var(--figma-color-text, #1e1e1e);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 10px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    button {
+      appearance: none;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+    button:focus-visible {
+      outline: 2px solid var(--figma-color-border-brand, #0d99ff);
+      outline-offset: 2px;
+    }
+    .primary {
+      background: var(--figma-color-bg-brand, #0d99ff);
+      color: var(--figma-color-text-onbrand, #ffffff);
+    }
+    .quiet {
+      background: var(--figma-color-bg, #ffffff);
+      color: var(--figma-color-text, #1e1e1e);
+      border-color: var(--figma-color-border, #e6e6e6);
+    }
+    #status {
+      min-height: 1.2em;
+      font-size: 11px;
+    }
+    #status[data-tone="error"] { color: var(--figma-color-text-danger, #b42318); }
+    #status[data-tone="ok"] { color: var(--figma-color-text-success, #067647); }
+  </style>
+</head>
+<body>
+  <main>
+    <div>
+      <h1>Export for docs</h1>
+      <p>Components and styles from this file. Nothing is sent to the Figma REST API.</p>
+    </div>
+    <ul class="counts" id="counts" aria-label="Export summary">
+      <li><strong id="count-components">–</strong><span>Components</span></li>
+      <li><strong id="count-sets">–</strong><span>Component sets</span></li>
+      <li><strong id="count-fill">–</strong><span>Color styles</span></li>
+      <li><strong id="count-text">–</strong><span>Text styles</span></li>
+      <li><strong id="count-effect">–</strong><span>Effect styles</span></li>
+    </ul>
+    <pre id="preview" aria-label="JSON preview">Reading this file…</pre>
+    <div class="actions">
+      <button type="button" class="primary" id="copy" disabled>Copy JSON</button>
+      <button type="button" class="quiet" id="download" disabled>Download JSON</button>
+      <button type="button" class="quiet" id="rescan">Rescan</button>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+  </main>
+  <script>
+    var payload = null;
+    var json = "";
+
+    var preview = document.getElementById("preview");
+    var status = document.getElementById("status");
+    var copyButton = document.getElementById("copy");
+    var downloadButton = document.getElementById("download");
+
+    document.getElementById("copy").addEventListener("click", function () { void copyJson(); });
+    document.getElementById("download").addEventListener("click", downloadJson);
+    document.getElementById("rescan").addEventListener("click", function () {
+      setStatus("Reading this file…", "");
+      parent.postMessage({ pluginMessage: { type: "rescan" } }, "*");
+    });
+
+    window.onmessage = function (event) {
+      var message = event.data && event.data.pluginMessage;
+      if (!message) return;
+      if (message.type === "error") {
+        payload = null;
+        json = "";
+        preview.textContent = "";
+        setEnabled(false);
+        setStatus(message.message || "Could not read this file.", "error");
+        return;
+      }
+      if (message.type !== "export" || !message.payload) return;
+      payload = message.payload;
+      json = JSON.stringify(payload, null, 2);
+      preview.textContent = json;
+      renderCounts(payload);
+      setEnabled(true);
+      setStatus("Ready to copy or download.", "ok");
+    };
+
+    function renderCounts(data) {
+      var components = 0;
+      var sets = 0;
+      var fill = 0;
+      var text = 0;
+      var effect = 0;
+      var items = Array.isArray(data.components) ? data.components : [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i] && items[i].kind === "component_set") sets += 1;
+        else components += 1;
+      }
+      var styles = Array.isArray(data.styles) ? data.styles : [];
+      for (var j = 0; j < styles.length; j++) {
+        var type = styles[j] && styles[j].styleType;
+        if (type === "FILL") fill += 1;
+        else if (type === "TEXT") text += 1;
+        else if (type === "EFFECT") effect += 1;
+      }
+      document.getElementById("count-components").textContent = String(components);
+      document.getElementById("count-sets").textContent = String(sets);
+      document.getElementById("count-fill").textContent = String(fill);
+      document.getElementById("count-text").textContent = String(text);
+      document.getElementById("count-effect").textContent = String(effect);
+    }
+
+    function setEnabled(enabled) {
+      copyButton.disabled = !enabled;
+      downloadButton.disabled = !enabled;
+    }
+
+    function setStatus(message, tone) {
+      status.textContent = message;
+      if (tone) status.setAttribute("data-tone", tone);
+      else status.removeAttribute("data-tone");
+    }
+
+    async function copyJson() {
+      if (!json) return;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(json);
+          setStatus("Copied.", "ok");
+          return;
+        }
+      } catch (error) {
+        // Figma's iframe often blocks the async clipboard. Fall through.
+      }
+      var area = document.createElement("textarea");
+      area.value = json;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.top = "0";
+      area.style.left = "0";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.focus();
+      area.select();
+      var copied = false;
+      try {
+        copied = document.execCommand("copy");
+      } catch (error) {
+        copied = false;
+      }
+      document.body.removeChild(area);
+      if (copied) setStatus("Copied.", "ok");
+      else setStatus("Could not copy. Download the file, or select the JSON and copy it.", "error");
+    }
+
+    function downloadJson() {
+      if (!json || !payload) return;
+      var name = downloadName(payload.fileName);
+      var blob = new Blob([json], { type: "application/json" });
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      setStatus("Downloaded " + name + ".", "ok");
+    }
+
+    function downloadName(fileName) {
+      var base = String(fileName || "figma").trim().replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, " ");
+      return (base || "figma") + "-figma-export.json";
+    }
+  </script>
+</body>
+</html>

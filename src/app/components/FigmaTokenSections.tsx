@@ -1,6 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { DocSection } from "./DocPage";
 import { isSupabaseConfigured, listDesignTokens } from "../lib/api";
+import { DRAFTS_CHANGED_EVENT } from "../lib/figma/draftsChanged";
 import {
   groupByCollection,
   presentColor,
@@ -19,6 +20,13 @@ function useImportedTokens(typeKey: string) {
   const fixture = devFixture(types);
   const [status, setStatus] = useState<LoadStatus>(fixture || !isSupabaseConfigured ? "ready" : "loading");
   const [rows, setRows] = useState<TokenRow[]>(fixture ?? []);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setReloadKey(key => key + 1);
+    window.addEventListener(DRAFTS_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(DRAFTS_CHANGED_EVENT, refresh);
+  }, []);
 
   useEffect(() => {
     const preview = devFixture(typeKey.split("|"));
@@ -47,7 +55,7 @@ function useImportedTokens(typeKey: string) {
     return () => {
       cancel = true;
     };
-  }, [typeKey]);
+  }, [typeKey, reloadKey]);
 
   return { status, rows };
 }
