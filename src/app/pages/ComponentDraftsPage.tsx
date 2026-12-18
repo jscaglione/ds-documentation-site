@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
 import { ResyncPanel, SyncBadge } from "../components/ResyncPanel";
+import { useDocComponentLabel } from "../lib/docComponentLabels";
 import {
   DraftComponentSummary,
   DraftTokenSummary,
@@ -155,9 +156,7 @@ export function ComponentDraftsPage() {
         {drafts.map(row => (
           <li key={row.id} className="flex items-center gap-3 py-2" style={{ borderTop: "1px solid var(--border)" }}>
             <input type="checkbox" checked={selectedComponents.has(row.id)} onChange={() => toggle(selectedComponents, row.id, setSelectedComponents)} />
-            <Link to={`/components/${row.slug}`} style={{ fontFamily: "var(--font-sans)", color: "var(--foreground)", fontWeight: 600 }}>
-              {row.displayName}
-            </Link>
+            <DraftComponentLink row={row} />
             <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--muted-foreground)" }}>{row.slug}</span>
             <SyncBadge status={row.syncStatus} checkedAt={row.lastCheckedAt} />
           </li>
@@ -195,6 +194,15 @@ export function ComponentDraftsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+function DraftComponentLink({ row }: { row: DraftComponentSummary }) {
+  const label = useDocComponentLabel(row.slug, row.displayName);
+  return (
+    <Link to={`/components/${row.slug}`} style={{ fontFamily: "var(--font-sans)", color: "var(--foreground)", fontWeight: 600 }}>
+      {label}
+    </Link>
   );
 }
 
