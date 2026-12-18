@@ -1,9 +1,14 @@
 import { useSegment } from "../contexts/SegmentContext";
+import { useEditMode } from "../contexts/EditModeContext";
+import { EditableText } from "../components/EditableText";
+import { fieldEditKey, navLabelId, navSectionId } from "../lib/docEdits";
 import { Link } from "react-router";
 
 export function SegmentLandingPage() {
   const { activeSegment } = useSegment();
+  const { isEditing, getContent } = useEditMode();
   const color = activeSegment.color;
+  const pageId = `segment-${activeSegment.id}`;
 
   // First non-overview nav items across all sections for quick links
   const quickLinks = activeSegment.nav
@@ -41,7 +46,9 @@ export function SegmentLandingPage() {
               color,
             }}
           >
-            {activeSegment.label} Platform
+            <EditableText id={fieldEditKey(pageId, "kicker")} as="span">
+              {`${activeSegment.label} Platform`}
+            </EditableText>
           </span>
         </div>
 
@@ -56,9 +63,13 @@ export function SegmentLandingPage() {
             margin: "0 0 1rem",
           }}
         >
-          {activeSegment.label} Design System
+          <EditableText id={fieldEditKey(pageId, "title")} as="span">
+            {`${activeSegment.label} Design System`}
+          </EditableText>
         </h1>
-        <p
+        <EditableText
+          id={fieldEditKey(pageId, "description")}
+          as="p"
           style={{
             fontFamily: "var(--font-sans)",
             fontSize: "1.0625rem",
@@ -68,8 +79,8 @@ export function SegmentLandingPage() {
             maxWidth: "52ch",
           }}
         >
-          {activeSegment.description}. Browse foundations, components, and the changelog for this design system.
-        </p>
+          {`${activeSegment.description}. Browse foundations, components, and the changelog for this design system.`}
+        </EditableText>
       </div>
 
       {/* Quick links */}
@@ -84,7 +95,9 @@ export function SegmentLandingPage() {
             margin: "0 0 12px",
           }}
         >
-          Jump in
+          <EditableText id={fieldEditKey(pageId, "jump-in")} as="span">
+            Jump in
+          </EditableText>
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {quickLinks.map(item => (
@@ -106,6 +119,9 @@ export function SegmentLandingPage() {
                 (e.currentTarget as HTMLElement).style.borderColor = "var(--border)";
                 (e.currentTarget as HTMLElement).style.background = "var(--card)";
               }}
+              onClick={event => {
+                if (isEditing) event.preventDefault();
+              }}
             >
               <span
                 style={{
@@ -125,7 +141,9 @@ export function SegmentLandingPage() {
                   color: "var(--foreground)",
                 }}
               >
-                {item.label}
+                <EditableText id={navLabelId(item.path)} as="span">
+                  {item.label}
+                </EditableText>
               </span>
               <svg
                 width="12"
@@ -156,7 +174,9 @@ export function SegmentLandingPage() {
             margin: "0 0 12px",
           }}
         >
-          Sections
+          <EditableText id={fieldEditKey(pageId, "sections")} as="span">
+            Sections
+          </EditableText>
         </h2>
         <div
           style={{
@@ -183,7 +203,9 @@ export function SegmentLandingPage() {
                     color: "var(--foreground)",
                   }}
                 >
-                  {section.title}
+                  <EditableText id={navSectionId(activeSegment.id, section.title)} as="span">
+                    {section.title}
+                  </EditableText>
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -202,8 +224,11 @@ export function SegmentLandingPage() {
                     }}
                     onMouseEnter={e => ((e.currentTarget as HTMLElement).style.background = `color-mix(in srgb, ${color} 16%, transparent)`)}
                     onMouseLeave={e => ((e.currentTarget as HTMLElement).style.background = `color-mix(in srgb, ${color} 8%, transparent)`)}
+                    onClick={event => {
+                      if (isEditing) event.preventDefault();
+                    }}
                   >
-                    {item.label}
+                    {getContent(navLabelId(item.path), item.label)}
                   </Link>
                 ))}
               </div>

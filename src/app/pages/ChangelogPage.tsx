@@ -1,4 +1,5 @@
 import { DocPage } from "../components/DocPage";
+import { EditableText } from "../components/EditableText";
 import type { ChangelogEntry } from "../../design-systems/types";
 
 const TYPE_LABELS: Record<string, { label: string; color: string; bg: string }> = {
@@ -34,11 +35,16 @@ export function ChangelogPage({
         : "Every release, in reverse chronological order. Breaking changes are flagged explicitly."}
     >
       {entries.length === 0 ? (
-        <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.9375rem", color: "var(--muted-foreground)", margin: 0 }}>
+        <EditableText
+          id={`${pageId}-empty`}
+          as="p"
+          style={{ fontFamily: "var(--font-sans)", fontSize: "0.9375rem", color: "var(--muted-foreground)", margin: 0 }}
+        >
           No releases published yet.
-        </p>
+        </EditableText>
       ) : (
       <div className="flex flex-col gap-0">
+        {/* Version, date, and change notes stay in source. They ship with the release they describe. */}
         {entries.map((entry, entryIdx) => {
           const tagStyle = TAG_STYLES[entry.tag];
           const isLast = entryIdx === entries.length - 1;

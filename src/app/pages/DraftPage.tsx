@@ -1,12 +1,22 @@
 import { useParams } from "react-router";
 import { useEditMode } from "../contexts/EditModeContext";
 import { EditableText } from "../components/EditableText";
+import {
+  DRAFT_BODY_FALLBACK,
+  DRAFT_DESCRIPTION_FALLBACK,
+  DRAFT_SECTION_TITLE_FALLBACK,
+  DRAFT_TITLE_FALLBACK,
+  draftEditKeys,
+  draftShowsPlaceholder,
+} from "../lib/docEdits";
 
 export function DraftPage() {
   const { id = "" } = useParams<{ id: string }>();
-  const labelEditId = `nav-label-added-${id}`;
-  const { getContent } = useEditMode();
-  const title = getContent(labelEditId, "New page");
+  const { isEditing, getContent } = useEditMode();
+  const keys = draftEditKeys(id);
+  const sectionTitle = getContent(keys.sectionTitle, DRAFT_SECTION_TITLE_FALLBACK);
+  const body = getContent(keys.body, DRAFT_BODY_FALLBACK);
+  const showPlaceholder = !isEditing && draftShowsPlaceholder({ sectionTitle, body });
 
   return (
     <div>
@@ -22,46 +32,82 @@ export function DraftPage() {
             margin: "0 0 0.75rem",
           }}
         >
-          {/* Shares the same edit key as the sidebar label — they stay in sync */}
-          <EditableText id={labelEditId} as="span">
-            {title}
+          {/* Same key as the sidebar label, so the two stay in sync. */}
+          <EditableText id={keys.title} as="span">
+            {DRAFT_TITLE_FALLBACK}
           </EditableText>
         </h1>
-        <p
+        <EditableText
+          id={keys.description}
+          as="p"
           style={{
             fontFamily: "var(--font-sans)",
             fontSize: "1rem",
             color: "var(--muted-foreground)",
             lineHeight: 1.65,
             margin: 0,
+            maxWidth: "62ch",
           }}
         >
-          <EditableText id={`draft-${id}-description`} as="span">
-            This page was created in edit mode. Switch to edit mode to add a description and content.
-          </EditableText>
-        </p>
+          {DRAFT_DESCRIPTION_FALLBACK}
+        </EditableText>
       </div>
 
-      <div
-        style={{
-          padding: "2rem",
-          border: "2px dashed var(--border)",
-          borderRadius: "var(--radius)",
-          textAlign: "center",
-          marginBottom: "3rem",
-        }}
-      >
-        <p
+      {showPlaceholder ? (
+        <div
           style={{
-            fontFamily: "var(--font-sans)",
-            fontSize: "0.875rem",
-            color: "var(--muted-foreground)",
-            margin: 0,
+            padding: "2rem",
+            border: "2px dashed var(--border)",
+            borderRadius: "var(--radius)",
+            textAlign: "center",
+            marginBottom: "3rem",
           }}
         >
-          Content area — switch to <strong>Edit mode</strong> to add sections and body copy.
-        </p>
-      </div>
+          <p
+            style={{
+              fontFamily: "var(--font-sans)",
+              fontSize: "0.875rem",
+              color: "var(--muted-foreground)",
+              margin: 0,
+            }}
+          >
+            {DRAFT_BODY_FALLBACK}
+          </p>
+        </div>
+      ) : (
+        <section style={{ marginBottom: "3rem" }}>
+          <h2
+            id={`draft-${id}-section`}
+            style={{
+              fontFamily: "var(--font-sans)",
+              fontSize: "1.25rem",
+              fontWeight: 600,
+              letterSpacing: "-0.015em",
+              color: "var(--foreground)",
+              margin: "0 0 0.75rem",
+              scrollMarginTop: "80px",
+            }}
+          >
+            <EditableText id={keys.sectionTitle} as="span">
+              {DRAFT_SECTION_TITLE_FALLBACK}
+            </EditableText>
+          </h2>
+          <EditableText
+            id={keys.body}
+            as="p"
+            style={{
+              fontFamily: "var(--font-sans)",
+              fontSize: "0.9375rem",
+              lineHeight: 1.7,
+              color: "var(--foreground)",
+              margin: 0,
+              maxWidth: "68ch",
+            }}
+          >
+            {DRAFT_BODY_FALLBACK}
+          </EditableText>
+        </section>
+      )}
     </div>
   );
 }

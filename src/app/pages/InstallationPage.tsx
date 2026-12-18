@@ -1,4 +1,4 @@
-import { DocPage, DocSection, CodeBlock } from "../components/DocPage";
+import { DocPage, DocSection, DocBulletList, CodeBlock } from "../components/DocPage";
 
 export function InstallationPage() {
   return (
@@ -93,20 +93,14 @@ export function LoginForm() {
       </DocSection>
 
       <DocSection id="next-steps" title="Next steps">
-        <ul
-          style={{
-            fontFamily: "var(--font-sans)",
-            fontSize: "0.9375rem",
-            lineHeight: 1.7,
-            color: "var(--foreground)",
-            paddingLeft: "1.25rem",
-            margin: 0,
-          }}
-        >
-          <li>Read the <strong>Theming</strong> guide to customize tokens for your brand.</li>
-          <li>Browse the <strong>Components</strong> section to explore available UI building blocks.</li>
-          <li>Check out <strong>Foundations</strong> for color, typography, and spacing guidance.</li>
-        </ul>
+        <DocBulletList
+          id="next-steps"
+          items={[
+            "Read the Theming guide to customize tokens for your brand.",
+            "Browse the Components section to explore available UI building blocks.",
+            "Check out Foundations for color, typography, and spacing guidance.",
+          ]}
+        />
       </DocSection>
     </DocPage>
   );

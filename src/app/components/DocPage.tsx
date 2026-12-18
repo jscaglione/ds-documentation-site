@@ -1,8 +1,27 @@
-import { ReactNode, useState } from "react";
+import { createContext, CSSProperties, ReactNode, useContext, useState } from "react";
 import { useLocation } from "react-router";
 import { EditableText } from "./EditableText";
 import { StorybookEmbedSection } from "./StorybookEmbedSection";
 import { isComponentDocsPath } from "../lib/storybook";
+import { useEditMode } from "../contexts/EditModeContext";
+import {
+  bulletEditKey,
+  calloutEditKey,
+  propDescriptionKey,
+  sectionEditKeys,
+  sectionTextDefault,
+} from "../lib/docEdits";
+
+const DocPageScope = createContext({ pageId: "doc" });
+
+const bulletListStyle: CSSProperties = {
+  fontFamily: "var(--font-sans)",
+  fontSize: "0.9375rem",
+  lineHeight: 1.7,
+  color: "var(--foreground)",
+  paddingLeft: "1.25rem",
+  margin: 0,
+};
 
 interface DocPageProps {
   /** Stable slug used as the base for edit storage keys, e.g. "button". */
@@ -25,6 +44,7 @@ export function DocPage({ pageId, title, description, status, sourceLink, childr
   const statusStyle = status ? statusColors[status] : null;
 
   return (
+    <DocPageScope.Provider value={{ pageId }}>
     <div>
       {/* Page header */}
       <div className="mb-10" style={{ paddingBottom: "2rem", borderBottom: "1px solid var(--border)" }}>
@@ -104,6 +124,7 @@ export function DocPage({ pageId, title, description, status, sourceLink, childr
         {children}
       </div>
     </div>
+    </DocPageScope.Provider>
   );
 }
 
@@ -115,6 +136,14 @@ interface SectionProps {
 }
 
 export function DocSection({ id, title, description, children }: SectionProps) {
+  const { pageId } = useContext(DocPageScope);
+  const { getContent } = useEditMode();
+  const keys = sectionEditKeys(pageId, id);
+  const titleDefault = sectionTextDefault(getContent, id, title, keys.legacyTitle);
+  const descriptionDefault = description
+    ? sectionTextDefault(getContent, id, description, keys.legacyDescription)
+    : undefined;
+
   return (
     <section>
       <h2
@@ -129,13 +158,13 @@ export function DocSection({ id, title, description, children }: SectionProps) {
           scrollMarginTop: "80px",
         }}
       >
-        <EditableText id={`section-${id}-title`} as="span">
-          {title}
+        <EditableText id={keys.title} as="span">
+          {titleDefault}
         </EditableText>
       </h2>
-      {description && (
+      {descriptionDefault && (
         <EditableText
-          id={`section-${id}-description`}
+          id={keys.description}
           as="p"
           style={{
             fontFamily: "var(--font-sans)",
@@ -145,11 +174,58 @@ export function DocSection({ id, title, description, children }: SectionProps) {
             lineHeight: 1.6,
           }}
         >
-          {description}
+          {descriptionDefault}
         </EditableText>
       )}
       {children}
     </section>
+  );
+}
+
+/** A documentation list. Each item is its own edit, in order. */
+export function DocBulletList({ id, items }: { id: string; items: string[] }) {
+  const { pageId } = useContext(DocPageScope);
+  return (
+    <ul style={bulletListStyle}>
+      {items.map((item, index) => (
+        <li key={`${id}-${index}`}>
+          <EditableText id={bulletEditKey(pageId, id, index)} as="span">
+            {item}
+          </EditableText>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** A short usage note. The whole note is one edit. */
+export function DocCallout({ id, children }: { id: string; children: string }) {
+  const { pageId } = useContext(DocPageScope);
+  return (
+    <div
+      style={{
+        marginTop: "1.25rem",
+        border: "1px solid var(--border)",
+        borderLeft: "3px solid var(--primary)",
+        background: "color-mix(in srgb, var(--primary) 6%, var(--card))",
+        borderRadius: "var(--radius)",
+        padding: "12px 16px",
+      }}
+    >
+      <EditableText
+        id={calloutEditKey(pageId, id)}
+        as="p"
+        style={{
+          fontFamily: "var(--font-sans)",
+          fontSize: "0.9375rem",
+          lineHeight: 1.6,
+          color: "var(--foreground)",
+          margin: 0,
+        }}
+      >
+        {children}
+      </EditableText>
+    </div>
   );
 }
 
@@ -291,6 +367,7 @@ interface PropsTableProps {
 }
 
 export function PropsTable({ rows }: PropsTableProps) {
+  const { pageId } = useContext(DocPageScope);
   return (
     <div
       style={{
@@ -385,7 +462,9 @@ export function PropsTable({ rows }: PropsTableProps) {
                   lineHeight: 1.5,
                 }}
               >
-                {row.description}
+                <EditableText id={propDescriptionKey(pageId, row.prop)} as="span">
+                  {row.description}
+                </EditableText>
               </td>
             </tr>
           ))}

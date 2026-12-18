@@ -1,4 +1,6 @@
-import { DocPage, DocSection, CodeBlock } from "../components/DocPage";
+import { DocPage, DocSection, DocBulletList, CodeBlock } from "../components/DocPage";
+import { EditableText } from "../components/EditableText";
+import { fieldEditKey } from "../lib/docEdits";
 import { FigmaTypeTokens } from "../components/FigmaTokenSections";
 
 const TYPE_SCALE = [
@@ -65,13 +67,19 @@ export function TypographyPage() {
                   lineHeight: 1.1,
                 }}
               >
-                {font.sample}
+                <EditableText id={fieldEditKey("typography", "font", font.family, "sample")} as="span">
+                  {font.sample}
+                </EditableText>
               </div>
               <div style={{ fontFamily: "var(--font-sans)", fontSize: "0.875rem", fontWeight: 500, color: "var(--foreground)", marginBottom: "2px" }}>
-                {font.family}
+                <EditableText id={fieldEditKey("typography", "font", font.family, "name")} as="span">
+                  {font.family}
+                </EditableText>
               </div>
               <div style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", marginBottom: "10px" }}>
-                {font.role}
+                <EditableText id={fieldEditKey("typography", "font", font.family, "role")} as="span">
+                  {font.role}
+                </EditableText>
               </div>
               <code style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--primary)", background: "color-mix(in srgb, var(--primary) 8%, transparent)", padding: "2px 6px", borderRadius: "2px" }}>
                 {font.variable}
@@ -128,7 +136,9 @@ export function TypographyPage() {
                     color: "var(--muted-foreground)",
                   }}
                 >
-                  {style.name}
+                  <EditableText id={fieldEditKey("typography", "style", style.name, "name")} as="span">
+                    {style.name}
+                  </EditableText>
                 </div>
                 <div style={{ fontFamily: "var(--font-mono)", fontSize: "0.6875rem", color: "var(--muted-foreground)", opacity: 0.7 }}>
                   {style.size} / {style.weight}
@@ -146,7 +156,9 @@ export function TypographyPage() {
                   wordBreak: "break-word",
                 }}
               >
-                {style.sample}
+                <EditableText id={fieldEditKey("typography", "style", style.name, "sample")} as="span">
+                  {style.sample}
+                </EditableText>
               </div>
             </div>
           ))}
@@ -200,22 +212,16 @@ export function TypographyPage() {
         id="hierarchy"
         title="Hierarchy guidelines"
       >
-        <ul
-          style={{
-            fontFamily: "var(--font-sans)",
-            fontSize: "0.9375rem",
-            lineHeight: 1.7,
-            color: "var(--foreground)",
-            paddingLeft: "1.25rem",
-            margin: 0,
-          }}
-        >
-          <li>Use Display only for page heroes and splash screens — not for section headings.</li>
-          <li>Keep body text at Body or Body Large. Avoid mixing sizes within a single paragraph block.</li>
-          <li>Overline is for categorical labels above headings only — never as standalone text.</li>
-          <li>Code/mono is reserved for technical content: prop values, token names, file paths, code samples.</li>
-          <li>Don't exceed three font weights on a single screen.</li>
-        </ul>
+        <DocBulletList
+          id="hierarchy"
+          items={[
+            "Use Display only for page heroes and splash screens — not for section headings.",
+            "Keep body text at Body or Body Large. Avoid mixing sizes within a single paragraph block.",
+            "Overline is for categorical labels above headings only — never as standalone text.",
+            "Code and mono are reserved for technical content: prop values, token names, file paths, and code samples.",
+            "Don't exceed three font weights on a single screen.",
+          ]}
+        />
       </DocSection>
     </DocPage>
   );

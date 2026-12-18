@@ -1,4 +1,4 @@
-import { DocPage, DocSection, PreviewBox, CodeBlock, PropsTable } from "../components/DocPage";
+import { DocPage, DocSection, DocBulletList, DocCallout, PreviewBox, CodeBlock, PropsTable } from "../components/DocPage";
 import { Button } from "../components/Button";
 import { useState } from "react";
 
@@ -36,6 +36,9 @@ export function ButtonPage() {
 <Button variant="ghost">Ghost</Button>
 <Button variant="destructive">Destructive</Button>`}
         />
+        <DocCallout id="variant-usage">
+          Use one primary button for the main action in a region. Outline, ghost, and secondary are for supporting actions. Destructive is only for actions that cannot be undone.
+        </DocCallout>
       </DocSection>
 
       <DocSection
@@ -185,21 +188,15 @@ export function ButtonPage() {
         title="Accessibility"
         description="Guidelines for using buttons accessibly."
       >
-        <ul
-          style={{
-            fontFamily: "var(--font-sans)",
-            fontSize: "0.9375rem",
-            lineHeight: 1.7,
-            color: "var(--foreground)",
-            paddingLeft: "1.25rem",
-            margin: 0,
-          }}
-        >
-          <li>Buttons render as <code style={{ fontFamily: "var(--font-mono)", fontSize: "0.875rem", background: "var(--muted)", padding: "1px 4px", borderRadius: "2px" }}>&lt;button&gt;</code> by default — avoid swapping to <code style={{ fontFamily: "var(--font-mono)", fontSize: "0.875rem", background: "var(--muted)", padding: "1px 4px", borderRadius: "2px" }}>&lt;div&gt;</code>.</li>
-          <li>Loading state sets <code style={{ fontFamily: "var(--font-mono)", fontSize: "0.875rem", background: "var(--muted)", padding: "1px 4px", borderRadius: "2px" }}>aria-busy="true"</code> and <code style={{ fontFamily: "var(--font-mono)", fontSize: "0.875rem", background: "var(--muted)", padding: "1px 4px", borderRadius: "2px" }}>aria-disabled="true"</code> automatically.</li>
-          <li>Icon-only buttons require an <code style={{ fontFamily: "var(--font-mono)", fontSize: "0.875rem", background: "var(--muted)", padding: "1px 4px", borderRadius: "2px" }}>aria-label</code> describing the action.</li>
-          <li>All variants meet WCAG AA contrast at every size.</li>
-        </ul>
+        <DocBulletList
+          id="accessibility"
+          items={[
+            "Buttons render as <button> by default — avoid swapping to <div>.",
+            "Loading state sets aria-busy=\"true\" and aria-disabled=\"true\" automatically.",
+            "Icon-only buttons require an aria-label describing the action.",
+            "All variants meet WCAG AA contrast at every size.",
+          ]}
+        />
       </DocSection>
     </DocPage>
   );

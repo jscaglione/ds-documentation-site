@@ -1,6 +1,8 @@
 import { Link } from "react-router";
 import { ArrowRight, Layers, Palette, Type, Grid3x3 } from "lucide-react";
 import { EditableText } from "../components/EditableText";
+import { useEditMode } from "../contexts/EditModeContext";
+import { fieldEditKey } from "../lib/docEdits";
 
 const STATS = [
   { label: "Components", value: "48" },
@@ -49,6 +51,7 @@ const RECENT_UPDATES = [
 ];
 
 export function OverviewPage() {
+  const { isEditing } = useEditMode();
   return (
     <div>
       {/* Hero */}
@@ -181,7 +184,9 @@ export function OverviewPage() {
                 color: "var(--muted-foreground)",
               }}
             >
-              {stat.label}
+              <EditableText id={fieldEditKey("overview", "stat-label", stat.label)} as="span">
+                {stat.label}
+              </EditableText>
             </div>
           </div>
         ))}
@@ -199,7 +204,9 @@ export function OverviewPage() {
             margin: "0 0 1rem",
           }}
         >
-          Explore
+          <EditableText id={fieldEditKey("overview", "explore-title")} as="span">
+            Explore
+          </EditableText>
         </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {QUICK_LINKS.map(link => {
@@ -223,6 +230,9 @@ export function OverviewPage() {
                   (e.currentTarget as HTMLElement).style.borderColor = "var(--border)";
                   (e.currentTarget as HTMLElement).style.boxShadow = "none";
                 }}
+                onClick={event => {
+                  if (isEditing) event.preventDefault();
+                }}
               >
                 <div
                   className="mt-0.5 w-8 h-8 flex items-center justify-center shrink-0"
@@ -243,7 +253,9 @@ export function OverviewPage() {
                       marginBottom: "2px",
                     }}
                   >
-                    {link.title}
+                    <EditableText id={fieldEditKey("overview", "link", link.title, "title")} as="span">
+                      {link.title}
+                    </EditableText>
                   </div>
                   <div
                     style={{
@@ -253,7 +265,9 @@ export function OverviewPage() {
                       lineHeight: 1.5,
                     }}
                   >
-                    {link.description}
+                    <EditableText id={fieldEditKey("overview", "link", link.title, "description")} as="span">
+                      {link.description}
+                    </EditableText>
                   </div>
                 </div>
               </Link>
@@ -274,7 +288,9 @@ export function OverviewPage() {
             margin: "0 0 1rem",
           }}
         >
-          Recent updates
+          <EditableText id={fieldEditKey("overview", "recent-title")} as="span">
+            Recent updates
+          </EditableText>
         </h2>
         <div
           style={{
@@ -309,7 +325,9 @@ export function OverviewPage() {
                         color: "var(--foreground)",
                       }}
                     >
-                      {update.label}
+                      <EditableText id={fieldEditKey("overview", "update", update.label, "label")} as="span">
+                        {update.label}
+                      </EditableText>
                     </span>
                     <span
                       className="px-1.5 py-px"
@@ -324,7 +342,9 @@ export function OverviewPage() {
                         borderRadius: "var(--radius)",
                       }}
                     >
-                      {update.tag}
+                      <EditableText id={fieldEditKey("overview", "update", update.label, "tag")} as="span">
+                        {update.tag}
+                      </EditableText>
                     </span>
                   </div>
                   <div
@@ -335,7 +355,9 @@ export function OverviewPage() {
                       marginTop: "2px",
                     }}
                   >
-                    {update.note}
+                    <EditableText id={fieldEditKey("overview", "update", update.label, "note")} as="span">
+                      {update.note}
+                    </EditableText>
                   </div>
                 </div>
                 <span
@@ -347,7 +369,9 @@ export function OverviewPage() {
                     flexShrink: 0,
                   }}
                 >
-                  {update.date}
+                  <EditableText id={fieldEditKey("overview", "update", update.label, "date")} as="span">
+                    {update.date}
+                  </EditableText>
                 </span>
               </div>
             );

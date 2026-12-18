@@ -1,4 +1,6 @@
-import { DocPage, DocSection } from "../components/DocPage";
+import { DocPage, DocSection, DocBulletList } from "../components/DocPage";
+import { EditableText } from "../components/EditableText";
+import { fieldEditKey } from "../lib/docEdits";
 
 const SPACING_SCALE = [
   { name: "0", px: "0px", rem: "0rem", use: "—" },
@@ -74,7 +76,9 @@ export function SpacingPage() {
                 </code>
               </div>
               <div style={{ flex: 1, fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)" }}>
-                {step.use}
+                <EditableText id={fieldEditKey("spacing", "use", step.name)} as="span">
+                  {step.use}
+                </EditableText>
               </div>
             </div>
           ))}
@@ -85,22 +89,16 @@ export function SpacingPage() {
         id="principles"
         title="Principles"
       >
-        <ul
-          style={{
-            fontFamily: "var(--font-sans)",
-            fontSize: "0.9375rem",
-            lineHeight: 1.7,
-            color: "var(--foreground)",
-            paddingLeft: "1.25rem",
-            margin: 0,
-          }}
-        >
-          <li>Prefer multiples of 8px for most spacing decisions.</li>
-          <li>Use 4px values only for micro-adjustments inside components.</li>
-          <li>Related items should sit closer together than unrelated items (proximity rule).</li>
-          <li>Don't use arbitrary pixel values — use the named scale steps only.</li>
-          <li>When in doubt, use more whitespace rather than less.</li>
-        </ul>
+        <DocBulletList
+          id="principles"
+          items={[
+            "Prefer multiples of 8px for most spacing decisions.",
+            "Use 4px values only for micro-adjustments inside components.",
+            "Related items should sit closer together than unrelated items (proximity rule).",
+            "Don't use arbitrary pixel values — use the named scale steps only.",
+            "When in doubt, use more whitespace rather than less.",
+          ]}
+        />
       </DocSection>
     </DocPage>
   );

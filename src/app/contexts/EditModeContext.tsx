@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from "react";
 import { useAuth } from "./AuthContext";
 import { loadDocState, saveDocState, EMPTY_DOC_STATE, DocState } from "../lib/api";
+import { draftEditKeys, editingRequested } from "../lib/docEdits";
 import { isSupabaseConfigured } from "../lib/supabase";
 
 export interface AddedNavItem {
@@ -106,7 +107,7 @@ interface EditModeContextValue {
   updateStorybookBlockHeight: (id: string, height: number) => void;
 }
 
-const EditModeContext = createContext<EditModeContextValue>({
+export const EditModeContext = createContext<EditModeContextValue>({
   isEditing: false,
   setIsEditing: () => {},
   getContent: (_, d) => d,
@@ -195,8 +196,7 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
   }, [canEdit]);
 
   const setIsEditing = useCallback((v: boolean) => {
-    if (v && !canEdit) return;
-    setIsEditingState(v);
+    setIsEditingState(editingRequested(canEdit, v));
   }, [canEdit]);
 
   const getContent = useCallback(
@@ -230,7 +230,11 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
     setAddedNavItems(prev => prev.filter(item => item.id !== id));
     setEdits(prev => {
       const next = { ...prev };
-      delete next[`nav-label-added-${id}`];
+      const keys = draftEditKeys(id);
+      delete next[keys.title];
+      delete next[keys.description];
+      delete next[keys.sectionTitle];
+      delete next[keys.body];
       return next;
     });
   }, []);

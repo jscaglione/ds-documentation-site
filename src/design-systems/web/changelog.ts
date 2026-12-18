@@ -2,6 +2,30 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.16.0",
+    date: "Dec 18, 2026",
+    tag: "minor",
+    summary: "Every documentation page can be edited in edit mode, including placeholders and drafts.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Placeholder pages — the web components still being written, and every Mobile, Marketing, Data & Analytics, and Internal Tools page — edit the title, description, and a documentation section. The key includes the route, so two systems never share a page. After the description or body changes, preview drops the Coming soon badge and the in-progress notice.",
+          "A draft page edits the title (the same field as its sidebar label), the description, a section heading, and the body. Until that copy changes, preview keeps the empty-page notice.",
+          "Button edits its accessibility notes, each prop description, section headings, and a usage callout. The live previews and code samples stay as they are.",
+          "Overview, Installation, Theming, Colors, Typography, Spacing, Icons, and the other design-system homepages edit their remaining headings and prose.",
+        ],
+      },
+      {
+        type: "changed",
+        items: [
+          "Viewers stay read-only. Edit mode still turns on only for editors and admins. Editable text can be selected and saved while the caret is in the field, including inside a link.",
+          "Changelog releases stay in source with the version they describe. The page title, description, and the empty-state sentence are editable. There is no Elevation, Motion, or Patterns page in the nav; those topics are not separate routes.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.15.1",
     date: "Dec 18, 2026",
     tag: "patch",
