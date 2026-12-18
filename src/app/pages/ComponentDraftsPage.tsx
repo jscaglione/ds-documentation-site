@@ -10,6 +10,7 @@ import {
   listDraftTokens,
   publishDocComponents,
 } from "../lib/api";
+import { DRAFTS_CHANGED_EVENT } from "../lib/figma/draftsChanged";
 
 type Confirm =
   | { kind: "selected" }
@@ -26,6 +27,13 @@ export function ComponentDraftsPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [confirm, setConfirm] = useState<Confirm>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const refresh = () => setReloadKey(key => key + 1);
+    window.addEventListener(DRAFTS_CHANGED_EVENT, refresh);
+    return () => window.removeEventListener(DRAFTS_CHANGED_EVENT, refresh);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -37,7 +45,7 @@ export function ComponentDraftsPage() {
       })
       .catch(e => { if (!cancelled) setError(e instanceof Error ? e.message : "Could not load drafts"); });
     return () => { cancelled = true; };
-  }, [notice]);
+  }, [notice, reloadKey]);
 
   if (!canEdit) {
     return <Lead title="Drafts are for editors" body="Sign in as an editor or admin to review imported drafts." />;
