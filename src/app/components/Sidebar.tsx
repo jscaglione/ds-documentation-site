@@ -8,6 +8,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { EditableText } from "./EditableText";
 import { navLabelId, navSectionId } from "../lib/docEdits";
 import { SEGMENTS } from "./segment-data";
+import { SearchField } from "./ComponentSearch";
 import { NavLayout, usePrefersReducedMotion } from "../hooks/useNavLayout";
 import { useOverlayDialog } from "../hooks/useOverlayDialog";
 
@@ -458,20 +459,12 @@ export function Sidebar({
 
         {/* Mobile search */}
         <div className="md:hidden px-3 py-2 border-b" style={{ borderColor: "var(--sidebar-border)" }}>
-          <div
-            className="flex items-center gap-2 px-2.5 min-h-11"
-            style={{ background: "var(--input-background)", border: "1px solid var(--border)", borderRadius: "var(--radius)" }}
-          >
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ color: "var(--muted-foreground)" }}>
-              <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
-            </svg>
-            <input
-              type="text"
-              placeholder="Search…"
-              className="flex-1 bg-transparent outline-none border-none"
-              style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--foreground)" }}
-            />
-          </div>
+          <SearchField
+            variant="sidebar"
+            drawerOpen={layout !== "drawer" || isOpen}
+            onOpenDrawer={() => onOpen(null)}
+            onNavigate={onClose}
+          />
         </div>
 
         <nav className="flex-1 min-h-0 overflow-y-auto py-4 px-2">
