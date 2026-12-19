@@ -2,6 +2,37 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.17.0",
+    date: "Dec 18, 2026",
+    tag: "minor",
+    summary: "Search finds pages and imported components across every design system.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "The search field in the top bar and the one in the phone menu list matching pages as you type. Arrow keys move through the list, Enter opens the result, and Escape closes it. Clicking outside closes it too. ⌘K focuses search on a Mac, and Ctrl+K does the same on Windows and Linux.",
+          "Search covers Web, Mobile, Marketing, Data & Analytics, and Internal Tools. Renamed sidebar labels, renamed sections, edited page titles and descriptions, and pages added from the sidebar are included. A result from another design system switches to that system and opens the page.",
+          "Imported Figma components match on their title, overview, and variant names. If Supabase is not connected, or nothing has been imported, search still lists the documentation pages. A query with no matches shows an empty state.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "2.16.1",
+    date: "Dec 18, 2026",
+    tag: "patch",
+    summary: "Renamed sidebar pages and sections show their new names in the breadcrumb trail.",
+    changes: [
+      {
+        type: "fixed",
+        items: [
+          "The breadcrumb trail uses the same saved names as the sidebar. Renaming a page or its section updates the trail right away, on Web, Mobile, Marketing, Data & Analytics, and Internal Tools, and the name is still there after a reload.",
+          "A page added from the sidebar includes its section and its new name in the trail. Previous and next links, and the section name in the phone header, use those same names.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.16.0",
     date: "Dec 18, 2026",
     tag: "minor",

@@ -772,6 +772,34 @@ export async function listDraftTokens(): Promise<DraftTokenSummary[]> {
   }));
 }
 
+export interface DocComponentSearchRow {
+  slug: string;
+  display_name: string;
+  content: unknown;
+  props: unknown;
+  variants: unknown;
+  status?: string;
+}
+
+/**
+ * Rows for component search. An unset project, a missing table, or an empty
+ * list all come back as `[]` so search can keep running on the local nav.
+ */
+export async function listDocComponentsForSearch(): Promise<DocComponentSearchRow[]> {
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase
+      .from("doc_components")
+      .select("slug, display_name, content, props, variants, status")
+      .order("display_name", { ascending: true })
+      .limit(1000);
+    if (error || !Array.isArray(data)) return [];
+    return data as DocComponentSearchRow[];
+  } catch {
+    return [];
+  }
+}
+
 export async function publishDocComponents(ids: string[]): Promise<void> {
   if (!supabase) throw new Error("Supabase is not configured");
   if (ids.length === 0) return;
