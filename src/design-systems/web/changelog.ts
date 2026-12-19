@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.17.0",
+    date: "Dec 18, 2026",
+    tag: "minor",
+    summary: "Search finds pages and imported components across every design system.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "The search field in the top bar and the one in the phone menu list matching pages as you type. Arrow keys move through the list, Enter opens the result, and Escape closes it. Clicking outside closes it too. ⌘K focuses search on a Mac, and Ctrl+K does the same on Windows and Linux.",
+          "Search covers Web, Mobile, Marketing, Data & Analytics, and Internal Tools. Renamed sidebar labels, renamed sections, edited page titles and descriptions, and pages added from the sidebar are included. A result from another design system switches to that system and opens the page.",
+          "Imported Figma components match on their title, overview, and variant names. If Supabase is not connected, or nothing has been imported, search still lists the documentation pages. A query with no matches shows an empty state.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.16.1",
     date: "Dec 18, 2026",
     tag: "patch",

@@ -1,9 +1,10 @@
-import { Search, Menu, X, Github, Eye, PencilLine, Settings, LogIn, LogOut } from "lucide-react";
+import { Menu, X, Github, Eye, PencilLine, Settings, LogIn, LogOut } from "lucide-react";
 import { RefObject, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useEditMode } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { FigmaImportDialog } from "./FigmaImportDialog";
+import { SearchField } from "./ComponentSearch";
 
 interface TopBarProps {
   onMobileMenuToggle: () => void;
@@ -15,8 +16,6 @@ interface TopBarProps {
 
 export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, menuButtonRef }: TopBarProps) {
   const slimMobile = sectionLabel !== undefined;
-  const [searchFocused, setSearchFocused] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const { isEditing, setIsEditing } = useEditMode();
   const { session, profile, canEdit, isAdmin: isAdminUser, signOut } = useAuth();
@@ -112,45 +111,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
 
       {/* Search */}
       <div className="flex-1 max-w-md mx-auto hidden md:block">
-        <div
-          className="flex items-center gap-2 px-3 h-8 transition-all duration-150"
-          style={{
-            background: "var(--input-background)",
-            border: `1px solid ${searchFocused ? "var(--primary)" : "var(--border)"}`,
-            borderRadius: "var(--radius)",
-            boxShadow: searchFocused ? `0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent)` : "none",
-          }}
-        >
-          <Search size={13} style={{ color: "var(--muted-foreground)", flexShrink: 0 }} />
-          <input
-            type="text"
-            placeholder="Search components, tokens…"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onFocus={() => setSearchFocused(true)}
-            onBlur={() => setSearchFocused(false)}
-            className="flex-1 bg-transparent outline-none border-none"
-            style={{
-              fontFamily: "var(--font-sans)",
-              fontSize: "0.8125rem",
-              color: "var(--foreground)",
-            }}
-          />
-          <kbd
-            className="hidden lg:flex items-center gap-0.5 shrink-0"
-            style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "0.625rem",
-              color: "var(--muted-foreground)",
-              background: "var(--card)",
-              border: "1px solid var(--border)",
-              borderRadius: "2px",
-              padding: "1px 4px",
-            }}
-          >
-            ⌘K
-          </kbd>
-        </div>
+        <SearchField variant="topbar" />
       </div>
 
       {!slimMobile && <div className="flex-1 md:hidden" />}
