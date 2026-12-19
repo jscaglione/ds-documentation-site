@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from "react
 import { useLocation } from "react-router";
 import { DESIGN_SYSTEMS, matchDesignSystem } from "../../design-systems/catalog";
 import type { Segment } from "../components/segment-data";
+import { isSidebarDraftPath, segmentForNavigation } from "../lib/navTrail";
 
 interface SegmentContextValue {
   activeSegment: Segment;
@@ -23,10 +24,11 @@ export function SegmentProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    if (!fromUrl) return;
-    setActiveSegmentState(fromUrl);
-    localStorage.setItem("ds-active-segment", fromUrl.id);
-  }, [fromUrl]);
+    const next = segmentForNavigation(pathname, fromUrl, activeSegment);
+    if (isSidebarDraftPath(pathname)) return;
+    if (next.id !== activeSegment.id) setActiveSegmentState(next);
+    localStorage.setItem("ds-active-segment", next.id);
+  }, [pathname, fromUrl, activeSegment]);
 
   function setActiveSegment(segment: Segment) {
     setActiveSegmentState(segment);

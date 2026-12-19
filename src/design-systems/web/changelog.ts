@@ -2,6 +2,21 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.16.1",
+    date: "Dec 18, 2026",
+    tag: "patch",
+    summary: "Renamed sidebar pages and sections show their new names in the breadcrumb trail.",
+    changes: [
+      {
+        type: "fixed",
+        items: [
+          "The breadcrumb trail uses the same saved names as the sidebar. Renaming a page or its section updates the trail right away, on Web, Mobile, Marketing, Data & Analytics, and Internal Tools, and the name is still there after a reload.",
+          "A page added from the sidebar includes its section and its new name in the trail. Previous and next links, and the section name in the phone header, use those same names.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.16.0",
     date: "Dec 18, 2026",
     tag: "minor",
