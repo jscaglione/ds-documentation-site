@@ -2,6 +2,21 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.17.1",
+    date: "Dec 19, 2026",
+    tag: "patch",
+    summary: "Removing the page you are viewing leaves that page instead of keeping it on screen.",
+    changes: [
+      {
+        type: "fixed",
+        items: [
+          "Deleting the open page from the sidebar — a page added in edit mode, or a built-in page removed from the tree — opens the next remaining page in that section, then the previous one, then another page in the same design system. The browser Back button does not return to the deleted address.",
+          "A direct visit to a deleted draft or a page removed from the sidebar no longer shows that page's old content. The site opens a remaining page instead. This applies on Web, Mobile, Marketing, Data & Analytics, and Internal Tools.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.17.0",
     date: "Dec 18, 2026",
     tag: "minor",

@@ -40,15 +40,26 @@ beforeAll(installStorage);
 
 function renderDoc(
   node: ReactElement,
-  options: { path?: string; editing?: boolean; edits?: Record<string, string>; segment?: boolean } = {},
+  options: {
+    path?: string;
+    editing?: boolean;
+    edits?: Record<string, string>;
+    segment?: boolean;
+    addedNavItems?: { id: string; sectionKey: string }[];
+    loading?: boolean;
+  } = {},
 ) {
   const edits = options.edits ?? {};
+  const path = options.path ?? "/";
+  const draftId = path.startsWith("/drafts/") ? path.slice("/drafts/".length).replace(/\/+$/, "") : "";
   const value = {
     isEditing: options.editing ?? false,
     setIsEditing: () => {},
     getContent: (id: string, fallback: string) => (Object.prototype.hasOwnProperty.call(edits, id) ? edits[id] : fallback),
     setContent: () => {},
     storybookBlocks: [],
+    loading: options.loading ?? false,
+    addedNavItems: options.addedNavItems ?? (draftId ? [{ id: draftId, sectionKey: "web:Components" }] : []),
   };
   const page = options.segment ? <SegmentProvider>{node}</SegmentProvider> : node;
   const routed = (options.path ?? "/").startsWith("/drafts/")
@@ -163,6 +174,24 @@ describe("DraftPage", () => {
     expect(html).toContain("Place filters above the results.");
     expect(html).toContain("Overview");
     expect(html).not.toContain("switch to Edit mode to add sections");
+  });
+
+  it("does not render saved draft copy after the page is removed", () => {
+    const html = renderDoc(<DraftPage />, {
+      path: "/drafts/abc",
+      addedNavItems: [],
+      edits: {
+        "nav-label-added-abc": "Filters",
+        "draft-abc-description": "How filters narrow a list.",
+        "draft-abc-body": "Place filters above the results.",
+      },
+    });
+    expect(html).toContain("Page removed");
+    expect(html).toContain("This page is no longer in the documentation.");
+    expect(html).not.toContain("Filters");
+    expect(html).not.toContain("How filters narrow a list.");
+    expect(html).not.toContain("Place filters above the results.");
+    expect(html).not.toContain("This page was created in edit mode.");
   });
 });
 

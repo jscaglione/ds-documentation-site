@@ -11,6 +11,7 @@ import { FigmaEmbedSection } from "./FigmaEmbedSection";
 import { BreadcrumbNav, PageNavigation } from "./DocTrail";
 import { useNavLayout } from "../hooks/useNavLayout";
 import { sectionLabelForPath } from "../lib/navTrail";
+import { useUnavailableNavRedirect } from "../hooks/useUnavailableNavRedirect";
 
 function LayoutInner() {
   const [navOpen, setNavOpen] = useState(false);
@@ -21,6 +22,7 @@ function LayoutInner() {
   const location = useLocation();
   const { activeSegment } = useSegment();
   const { isEditing, getContent, addedNavItems } = useEditMode();
+  const unavailableNavPage = useUnavailableNavRedirect();
   const sectionLabel = sectionLabelForPath(
     location.pathname,
     activeSegment.id,
@@ -95,13 +97,28 @@ function LayoutInner() {
 
           {/* Page content */}
           <div id="doc-content" className="min-w-0 max-w-full">
-            <Outlet />
+            {unavailableNavPage ? (
+              <p
+                style={{
+                  fontFamily: "var(--font-sans)",
+                  fontSize: "0.9375rem",
+                  color: "var(--muted-foreground)",
+                  margin: 0,
+                }}
+              >
+                This page is no longer in the documentation.
+              </p>
+            ) : (
+              <Outlet />
+            )}
           </div>
 
           {/* Figma import — always available in edit mode, shown below page content */}
-          <div className="mt-12 pt-8" style={{ borderTop: "1px solid var(--border)" }}>
-            <FigmaEmbedSection pageId={location.pathname} />
-          </div>
+          {!unavailableNavPage && (
+            <div className="mt-12 pt-8" style={{ borderTop: "1px solid var(--border)" }}>
+              <FigmaEmbedSection pageId={location.pathname} />
+            </div>
+          )}
         </main>
 
         {/* Prev / Next navigation */}
