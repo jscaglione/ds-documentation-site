@@ -2,7 +2,7 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
-    version: "2.18.0",
+    version: "2.19.0",
     date: "Dec 20, 2026",
     tag: "minor",
     summary: "Optional AI Assist can draft documentation from OpenAI or Claude after an admin turns it on.",
@@ -13,6 +13,29 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
           "Settings includes an AI Assist section. An admin can enable the feature, choose OpenAI or Claude as the primary provider, pick a model, and save or remove provider keys. Keys stay on the server; the page shows only configured status.",
           "When AI Assist is enabled and the primary provider has a saved key, edit mode shows Generate with AI on documentation, component, draft, and imported pages. The dialog names the provider and model, lets the editor choose sections and extra instructions, and shows a preview before any field changes.",
           "Applying a preview never overwrites existing copy unless the editor chooses Replace. Empty or placeholder fields can be inserted directly. The ai-generate Edge Function reads the primary provider, model, and key on the server.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "2.18.0",
+    date: "Dec 20, 2026",
+    tag: "minor",
+    summary: "A first-run setup wizard names the workspace and seeds a blank or starter outline.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "After an admin signs in, an empty workspace opens a setup wizard. The wizard asks for a blank slate or a starter scaffold, a design system name, a default theme, and whether to open Figma Import at the end. Finish writes those choices into the existing documentation store and opens Overview.",
+          "A workspace that already has edits, added pages, hidden pages, or imported components is left alone. Editors, viewers, and signed-out readers never see the automatic wizard.",
+          "Settings includes a Workspace setup card so an admin can run the wizard again. Re-running on a populated workspace shows a warning before the Web navigation outline is replaced.",
+          "Starter scaffold can optionally add common component pages: Badge, Button, Card, Checkbox, Dialog, Input, Select, Tabs, Toggle, and Tooltip. The option starts off, stays unavailable for a blank slate, and the review step lists whichever choice was made.",
+        ],
+      },
+      {
+        type: "fixed",
+        items: [
+          "Search lists only pages that are still in the sidebar. After the starter scaffold or blank slate is applied, pages left out of that outline — including Icons and any sample components that were not opted in — no longer appear in search. The same filter applies to any page removed from the sidebar, and the result list updates as soon as setup finishes.",
         ],
       },
     ],

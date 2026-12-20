@@ -1,10 +1,11 @@
 import { Menu, X, Github, Eye, PencilLine, Settings, LogIn, LogOut } from "lucide-react";
-import { RefObject, useState } from "react";
+import { RefObject, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useEditMode } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { FigmaImportDialog } from "./FigmaImportDialog";
 import { SearchField } from "./ComponentSearch";
+import { FIGMA_IMPORT_AFTER_SETUP_KEY, readSessionFlag, workspaceNameFromEdits, writeSessionFlag } from "../lib/workspaceSetup";
 
 interface TopBarProps {
   onMobileMenuToggle: () => void;
@@ -17,10 +18,24 @@ interface TopBarProps {
 export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, menuButtonRef }: TopBarProps) {
   const slimMobile = sectionLabel !== undefined;
   const [importOpen, setImportOpen] = useState(false);
-  const { isEditing, setIsEditing } = useEditMode();
+  const { isEditing, setIsEditing, getContent } = useEditMode();
+  const workspaceName = workspaceNameFromEdits({
+    "workspace-name": getContent("workspace-name", ""),
+  });
   const { session, profile, canEdit, isAdmin: isAdminUser, signOut } = useAuth();
   const location = useLocation();
   const isAdmin = location.pathname.startsWith("/admin");
+
+  useEffect(() => {
+    if (!canEdit) return;
+    function openImport() {
+      writeSessionFlag(FIGMA_IMPORT_AFTER_SETUP_KEY, false);
+      setImportOpen(true);
+    }
+    if (readSessionFlag(FIGMA_IMPORT_AFTER_SETUP_KEY)) openImport();
+    window.addEventListener("ds:open-figma-import", openImport);
+    return () => window.removeEventListener("ds:open-figma-import", openImport);
+  }, [canEdit]);
 
   return (
     <header
@@ -72,7 +87,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
           </svg>
         </div>
         <span style={{ fontFamily: "var(--font-sans)", fontWeight: 600, fontSize: "0.9375rem", letterSpacing: "-0.01em" }}>
-          DS Docs
+          {workspaceName}
         </span>
       </Link>
 

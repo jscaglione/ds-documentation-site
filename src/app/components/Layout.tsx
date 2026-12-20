@@ -14,6 +14,7 @@ import { BreadcrumbNav, PageNavigation } from "./DocTrail";
 import { useNavLayout } from "../hooks/useNavLayout";
 import { sectionLabelForPath } from "../lib/navTrail";
 import { useUnavailableNavRedirect } from "../hooks/useUnavailableNavRedirect";
+import { SetupWizardHost } from "./SetupWizardHost";
 
 function LayoutInner() {
   const [navOpen, setNavOpen] = useState(false);
@@ -142,9 +143,11 @@ export function Layout() {
   return (
     <EditModeProvider>
       <SegmentProvider>
-        <AiAssistProvider>
-          <LayoutInner />
-        </AiAssistProvider>
+        <SetupWizardHost>
+          <AiAssistProvider>
+            <LayoutInner />
+          </AiAssistProvider>
+        </SetupWizardHost>
       </SegmentProvider>
     </EditModeProvider>
   );

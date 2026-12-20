@@ -240,7 +240,7 @@ export function SearchField({
 }) {
   const navigate = useNavigate();
   const { activeSegment, setActiveSegment } = useSegment();
-  const { getContent, addedNavItems } = useEditMode();
+  const { getContent, addedNavItems, hiddenNavItems } = useEditMode();
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -263,9 +263,10 @@ export function SearchField({
       segments: SEGMENTS,
       read: getContent,
       addedNavItems,
+      hiddenNavItems,
       components: withSessionProse(imported),
     });
-  }, [getContent, addedNavItems, imported, proseTick]);
+  }, [getContent, addedNavItems, hiddenNavItems, imported, proseTick]);
 
   const hits = useMemo(() => searchRecords(index, query), [index, query]);
   const show = focused && !dismissed && query.trim().length > 0;
