@@ -105,6 +105,7 @@ function parseNodeInfo(data: any, hasNodeId: boolean) {
   const rootBox = doc.absoluteBoundingBox as { x: number; y: number; width: number; height: number } | undefined;
 
   if (rootBox && rootBox.width > 0 && rootBox.height > 0) {
+    const bounds = rootBox;
     function traverseForText(node: any) {
       if (node.type === "TEXT") {
         const ref: string | undefined = node.componentPropertyReferences?.characters;
@@ -122,10 +123,10 @@ function parseNodeInfo(data: any, hasNodeId: boolean) {
             }
             textOverlays.push({
               propName,
-              x: (box.x - rootBox.x) / rootBox.width,
-              y: (box.y - rootBox.y) / rootBox.height,
-              w: box.width / rootBox.width,
-              h: box.height / rootBox.height,
+              x: (box.x - bounds.x) / bounds.width,
+              y: (box.y - bounds.y) / bounds.height,
+              w: box.width / bounds.width,
+              h: box.height / bounds.height,
               fontSize: style.fontSize ?? 14,
               textAlign: style.textAlignHorizontal ?? "LEFT",
               color,

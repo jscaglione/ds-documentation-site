@@ -332,7 +332,7 @@ describe("Supabase component list", () => {
 });
 
 describe("search keyboard", () => {
-  function press(state: SearchKeyState, key: string, extra: Parameters<typeof applySearchKey>[0] = {}) {
+  function press(state: SearchKeyState, key: string, extra: Partial<Parameters<typeof applySearchKey>[0]> = {}) {
     return applySearchKey({ key, inSearch: true, ...extra }, state);
   }
 

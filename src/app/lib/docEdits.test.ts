@@ -77,7 +77,7 @@ describe("placeholder edit keys", () => {
     expect(placeholderShowsBody(base)).toBe(false);
 
     expect(placeholderIsStub({ ...base, description: "A round image for a person." })).toBe(false);
-    expect(placeholderShowsBody({ ...base, description: "A round image for a person." })).toBe(false);
+    expect(placeholderShowsBody({ body: base.body, sectionTitle: base.sectionTitle })).toBe(false);
 
     expect(placeholderIsStub({ ...base, body: "Avatars show a photo or initials." })).toBe(false);
     expect(placeholderShowsBody({ body: "Avatars show a photo or initials.", sectionTitle: PLACEHOLDER_SECTION_TITLE })).toBe(true);

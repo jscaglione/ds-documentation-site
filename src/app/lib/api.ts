@@ -27,7 +27,7 @@ export type {
  * supabase.functions.invoke() surfaces non-2xx responses as an opaque
  * FunctionsHttpError; the useful message is in the un-read response body.
  */
-async function invoke<T>(name: string, body: unknown): Promise<T> {
+async function invoke<T>(name: string, body: Record<string, unknown>): Promise<T> {
   if (!supabase) throw new Error("Supabase is not configured");
 
   const { data, error } = await supabase.functions.invoke(name, { body });
@@ -356,6 +356,7 @@ export function aiGenerateDoc(block: {
   nodeName?: string;
   nodeType?: string;
   nodeDescription?: string;
+  props?: { name: string; type: string; defaultValue?: string; options?: string[] }[];
   componentProps?: { name: string; type: string; defaultValue?: string; options?: string[] }[];
   pageTitle?: string;
   designSystem?: string;

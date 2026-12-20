@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Verify Storybook index
+        run: node -e "const fs = require('fs'); const index = JSON.parse(fs.readFileSync('dist/storybook/index.json', 'utf8')); if (!index || typeof index !== 'object') { throw new Error('dist/storybook/index.json is not a JSON object'); }"
