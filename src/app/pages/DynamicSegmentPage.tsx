@@ -16,6 +16,7 @@ export function DynamicSegmentPage() {
 
   const system = matchResolvedSystem(location.pathname, resolved.all);
   if (!system) {
+    if (!loaded) return null;
     return (
       <p
         style={{
