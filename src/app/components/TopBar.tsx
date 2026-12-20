@@ -13,7 +13,7 @@ interface TopBarProps {
   isMobileMenuOpen: boolean;
   /** Docs shell passes the current nav section. Phones then use the slim bar. */
   sectionLabel?: string;
-  menuButtonRef?: RefObject<HTMLButtonElement | null>;
+  menuButtonRef?: RefObject<HTMLButtonElement>;
 }
 
 export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, menuButtonRef }: TopBarProps) {

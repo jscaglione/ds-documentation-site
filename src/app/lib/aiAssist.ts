@@ -109,8 +109,9 @@ export function parseEnabledFlag(value: string | null | undefined): boolean {
 export function parseAiAssistSettings(
   rows: Record<string, string | null | undefined>,
 ): AiAssistSettings {
-  const provider = isAiProvider(rows[AI_ASSIST_SETTING_KEYS.primaryProvider])
-    ? rows[AI_ASSIST_SETTING_KEYS.primaryProvider]
+  const rawProvider = rows[AI_ASSIST_SETTING_KEYS.primaryProvider];
+  const provider = isAiProvider(rawProvider)
+    ? rawProvider
     : DEFAULT_AI_ASSIST_SETTINGS.primaryProvider;
   return {
     enabled: parseEnabledFlag(rows[AI_ASSIST_SETTING_KEYS.enabled]),

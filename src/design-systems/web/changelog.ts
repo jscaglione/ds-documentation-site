@@ -2,9 +2,9 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
-    version: "2.20.0",
+    version: "2.19.4",
     date: "Dec 20, 2026",
-    tag: "minor",
+    tag: "patch",
     summary: "Version badges, last-updated dates, and overview stats now come from the changelog and the repo.",
     changes: [
       {
@@ -13,6 +13,21 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
           "The overview badge, top bar, and sidebar footer read the current version and date from the latest Web changelog entry instead of a hardcoded 2.6.0.",
           "Those badges, and the Changelog page, mark the current builds as Beta / pre-release while the project is in its primary build phase.",
           "Overview stats count documented Web components, foundation design tokens, and Storybook stories from the repo. Accessibility is labeled as a WCAG AA target.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "2.19.3",
+    date: "Dec 20, 2026",
+    tag: "patch",
+    summary: "TypeScript checking and GitHub Actions CI now run on every change to main.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "The documentation app, tests, and Vite config are typechecked with tsc --noEmit. npm run typecheck reports type errors that the Vite build previously ignored.",
+          "GitHub Actions runs on pushes to main and on pull requests targeting main. The workflow installs dependencies, typechecks, runs tests, builds the site, and confirms dist/storybook/index.json is valid JSON.",
         ],
       },
     ],

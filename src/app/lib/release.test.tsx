@@ -1,4 +1,4 @@
-import { createElement, type ReactElement } from "react";
+import { createElement, createRef, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -90,7 +90,7 @@ function renderApp(node: ReactElement, path = "/") {
 describe("release metadata", () => {
   it("reads the current version and date from WEB_CHANGELOG[0]", () => {
     const latest = WEB_CHANGELOG[0];
-    expect(latest.version).toBe("2.20.0");
+    expect(latest.version).toBe("2.19.4");
     expect(latestWebRelease()).toBe(latest);
     expect(latestWebVersion()).toBe(latest.version);
     expect(latestWebReleaseDate()).toBe(latest.date);
@@ -189,7 +189,15 @@ describe("version badges and beta framing", () => {
 
   it("renders the sidebar footer from WEB_CHANGELOG[0] with a Beta pill", () => {
     const html = renderApp(
-      createElement(Sidebar, { layout: "full", isOpen: true, onClose: () => {} }),
+      createElement(Sidebar, {
+        layout: "full",
+        isOpen: true,
+        expandSection: null,
+        onClose: () => {},
+        onOpen: () => {},
+        returnFocusRef: createRef<HTMLElement>(),
+        menuButtonRef: createRef<HTMLButtonElement>(),
+      }),
     );
     expect(html).toContain(sidebarVersionText());
     expect(html).toContain(sidebarUpdatedText());

@@ -25,7 +25,7 @@ export function latestWebReleaseDate(entries: ChangelogEntry[] = WEB_CHANGELOG):
   return latestWebRelease(entries).date;
 }
 
-/** Compact badge text, e.g. `v2.20.0`. Channel is shown separately as a Beta pill. */
+/** Compact badge text, e.g. `v2.19.4`. Channel is shown separately as a Beta pill. */
 export function versionBadgeText(entries: ChangelogEntry[] = WEB_CHANGELOG): string {
   return `v${latestWebVersion(entries)}`;
 }
