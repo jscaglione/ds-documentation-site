@@ -3,19 +3,15 @@ import { ArrowRight, Layers, Palette, Type, Grid3x3 } from "lucide-react";
 import { EditableText } from "../components/EditableText";
 import { useEditMode } from "../contexts/EditModeContext";
 import { fieldEditKey } from "../lib/docEdits";
-
-const STATS = [
-  { label: "Components", value: "48" },
-  { label: "Design tokens", value: "210+" },
-  { label: "Figma frames", value: "320+" },
-  { label: "Accessibility score", value: "AA" },
-];
+import { overviewVersionText } from "../lib/release";
+import { countDocumentedComponents, overviewStats } from "../lib/overviewStats";
+import { BetaPill } from "../components/VersionBadge";
 
 const QUICK_LINKS = [
   {
     icon: Grid3x3,
     title: "Components",
-    description: "Browse all 48 production-ready components",
+    description: "",
     path: "/components/button",
     accent: "#2B3FE7",
   },
@@ -51,7 +47,9 @@ const RECENT_UPDATES = [
 ];
 
 export function OverviewPage() {
-  const { isEditing } = useEditMode();
+  const { isEditing, hiddenNavItems, addedNavItems } = useEditMode();
+  const stats = overviewStats({ hiddenNavItems, addedNavItems });
+  const componentCount = countDocumentedComponents({ hiddenNavItems, addedNavItems });
   return (
     <div>
       {/* Hero */}
@@ -75,8 +73,9 @@ export function OverviewPage() {
               color: "var(--primary)",
             }}
           >
-            Version 2.6.0
+            {overviewVersionText()}
           </EditableText>
+          <BetaPill />
         </div>
 
         <h1
@@ -149,9 +148,9 @@ export function OverviewPage() {
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-12">
-        {STATS.map(stat => (
+        {stats.map(stat => (
           <div
-            key={stat.label}
+            key={stat.id}
             className="p-4"
             style={{
               background: "var(--card)",
@@ -162,16 +161,17 @@ export function OverviewPage() {
             <div
               style={{
                 fontFamily: "var(--font-sans)",
-                fontSize: "1.875rem",
+                fontSize: stat.value.length > 4 ? "1.25rem" : "1.875rem",
                 fontWeight: 700,
                 letterSpacing: "-0.03em",
                 color: "var(--foreground)",
-                lineHeight: 1,
+                lineHeight: 1.15,
                 marginBottom: "4px",
+                whiteSpace: "nowrap",
               }}
             >
               <EditableText
-                id={`overview-stat-value-${stat.label.toLowerCase().replace(/\s+/g, "-")}`}
+                id={`overview-stat-value-${stat.id}`}
                 as="span"
               >
                 {stat.value}
@@ -184,7 +184,7 @@ export function OverviewPage() {
                 color: "var(--muted-foreground)",
               }}
             >
-              <EditableText id={fieldEditKey("overview", "stat-label", stat.label)} as="span">
+              <EditableText id={fieldEditKey("overview", "stat-label", stat.id)} as="span">
                 {stat.label}
               </EditableText>
             </div>
@@ -266,7 +266,9 @@ export function OverviewPage() {
                     }}
                   >
                     <EditableText id={fieldEditKey("overview", "link", link.title, "description")} as="span">
-                      {link.description}
+                      {link.title === "Components"
+                        ? `Browse ${componentCount} documented components`
+                        : link.description}
                     </EditableText>
                   </div>
                 </div>

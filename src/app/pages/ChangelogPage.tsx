@@ -1,6 +1,8 @@
 import { DocPage } from "../components/DocPage";
 import { EditableText } from "../components/EditableText";
 import type { ChangelogEntry } from "../../design-systems/types";
+import { PRERELEASE_SUMMARY } from "../lib/release";
+import { BetaPill } from "../components/VersionBadge";
 
 const TYPE_LABELS: Record<string, { label: string; color: string; bg: string }> = {
   added: { label: "Added", color: "var(--success-foreground)", bg: "var(--success-muted)" },
@@ -30,10 +32,21 @@ export function ChangelogPage({
   return (
     <DocPage pageId={pageId}
       title="Changelog"
+      status="beta"
       description={systemLabel
-        ? `Release history for ${systemLabel}. Breaking changes are flagged explicitly.`
-        : "Every release, in reverse chronological order. Breaking changes are flagged explicitly."}
+        ? `Release history for ${systemLabel}. ${PRERELEASE_SUMMARY} Breaking changes are flagged explicitly.`
+        : `Every release, in reverse chronological order. ${PRERELEASE_SUMMARY} Breaking changes are flagged explicitly.`}
     >
+      <div className="flex items-center gap-2 mb-6">
+        <BetaPill />
+        <EditableText
+          id={`${pageId}-prerelease`}
+          as="p"
+          style={{ fontFamily: "var(--font-sans)", fontSize: "0.875rem", color: "var(--muted-foreground)", margin: 0 }}
+        >
+          Pre-release: versions on this page are beta builds from the primary build phase.
+        </EditableText>
+      </div>
       {entries.length === 0 ? (
         <EditableText
           id={`${pageId}-empty`}

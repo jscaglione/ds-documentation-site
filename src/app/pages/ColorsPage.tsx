@@ -11,7 +11,7 @@ interface ColorSwatch {
   textDark?: boolean;
 }
 
-const SEMANTIC_COLORS: { group: string; swatches: ColorSwatch[] }[] = [
+export const SEMANTIC_COLORS: { group: string; swatches: ColorSwatch[] }[] = [
   {
     group: "Base",
     swatches: [
@@ -51,7 +51,7 @@ const SEMANTIC_COLORS: { group: string; swatches: ColorSwatch[] }[] = [
   },
 ];
 
-const PALETTE_STEPS = [
+export const PALETTE_STEPS = [
   { name: "50", value: "#EEEFFE" },
   { name: "100", value: "#DADDFd" },
   { name: "200", value: "#B5BBFB" },

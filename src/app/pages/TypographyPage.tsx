@@ -3,7 +3,7 @@ import { EditableText } from "../components/EditableText";
 import { fieldEditKey } from "../lib/docEdits";
 import { FigmaTypeTokens } from "../components/FigmaTokenSections";
 
-const TYPE_SCALE = [
+export const TYPE_SCALE = [
   { name: "Display", size: "2.5rem", weight: 700, letterSpacing: "-0.03em", lineHeight: "1.15", sample: "Build with a consistent design language." },
   { name: "Heading 1", size: "1.875rem", weight: 600, letterSpacing: "-0.025em", lineHeight: "1.2", sample: "Component documentation" },
   { name: "Heading 2", size: "1.375rem", weight: 600, letterSpacing: "-0.015em", lineHeight: "1.3", sample: "API Reference" },
