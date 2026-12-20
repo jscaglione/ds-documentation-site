@@ -1,9 +1,12 @@
-import { createContext, CSSProperties, ReactNode, useContext, useState } from "react";
+import { createContext, CSSProperties, ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router";
 import { EditableText } from "./EditableText";
 import { StorybookEmbedSection } from "./StorybookEmbedSection";
 import { isComponentDocsPath } from "../lib/storybook";
 import { useEditMode } from "../contexts/EditModeContext";
+import { useSegment } from "../contexts/SegmentContext";
+import { useRegisterAiAssistPage } from "../hooks/useRegisterAiAssistPage";
+import { AI_SECTION_LABELS, type AiSectionId } from "../lib/aiAssist";
 import {
   bulletEditKey,
   calloutEditKey,
@@ -35,6 +38,50 @@ interface DocPageProps {
 
 export function DocPage({ pageId, title, description, status, sourceLink, children }: DocPageProps) {
   const { pathname } = useLocation();
+  const { getContent, setContent } = useEditMode();
+  const { activeSegment } = useSegment();
+  const [sectionTargets, setSectionTargets] = useState<AiSectionId[]>([]);
+  const [usageKey, setUsageKey] = useState(`${pageId}-section-usage-description`);
+
+  useEffect(() => {
+    const found: AiSectionId[] = [];
+    const usageSection = document.querySelector(`[data-edit-id="${pageId}-section-usage-description"]`);
+    const callout = document.querySelector(`[data-edit-id^="${pageId}-callout-"]`) as HTMLElement | null;
+    if (usageSection || callout) {
+      found.push("usageGuidelines");
+      setUsageKey(usageSection ? `${pageId}-section-usage-description` : (callout?.dataset.editId ?? `${pageId}-section-usage-description`));
+    }
+    if (document.querySelector(`[data-edit-id="${pageId}-section-accessibility-description"]`)) {
+      found.push("accessibilityNotes");
+    }
+    setSectionTargets(found);
+  }, [pageId, children]);
+
+  const assistPage = useMemo(() => ({
+    pageTitle: getContent(`${pageId}-title`, title),
+    designSystem: activeSegment?.label,
+    section: "Documentation",
+    targets: [
+      {
+        id: "overview" as const,
+        label: AI_SECTION_LABELS.overview,
+        read: () => getContent(`${pageId}-description`, description),
+        write: (value: string) => setContent(`${pageId}-description`, value),
+      },
+      ...sectionTargets.map(id => {
+        const key = id === "usageGuidelines"
+          ? usageKey
+          : `${pageId}-section-accessibility-description`;
+        return {
+          id,
+          label: AI_SECTION_LABELS[id],
+          read: () => getContent(key, ""),
+          write: (value: string) => setContent(key, value),
+        };
+      }),
+    ],
+  }), [activeSegment?.label, description, getContent, pageId, sectionTargets, setContent, title, usageKey]);
+  useRegisterAiAssistPage(assistPage);
   const statusColors: Record<string, { bg: string; text: string }> = {
     stable: { bg: "var(--success-muted)", text: "var(--success-foreground)" },
     beta: { bg: "var(--warning-muted)", text: "var(--warning-foreground)" },

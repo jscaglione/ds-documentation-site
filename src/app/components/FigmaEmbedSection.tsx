@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { Link } from "react-router";
 import { useEditMode, FigmaBlock, FigmaComponentProp, FigmaVariantSpec, FigmaTextOverlay } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
+import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import { aiGenerateDoc, figmaFetchNode, loadStoredThumbnailByNode } from "../lib/api";
 import { EditableText } from "./EditableText";
 import { figmaNodeId, isFigmaUrl } from "../lib/figma/parseFigmaUrl";
@@ -752,6 +753,8 @@ function FetchStatePanel({ block }: { block: FigmaBlock }) {
 function AiDocSection({ block }: { block: FigmaBlock }) {
   const { isEditing, getContent, setContent } = useEditMode();
   const { isAdmin } = useAuth();
+  const { aiAssistStatus } = useSiteSettings();
+  const assistReady = aiAssistStatus.ready;
   const overviewId = `figma-overview-${block.id}`;
   const guidelinesId = `figma-guidelines-${block.id}`;
 
@@ -776,6 +779,14 @@ function AiDocSection({ block }: { block: FigmaBlock }) {
         nodeDescription: block.nodeDescription,
         componentProps: block.componentProps,
       });
+      // Keep a preview step: write only after the editor confirms in this section.
+      if (hasContent) {
+        const replace = window.confirm("Replace the existing overview and usage guidelines with the new draft?");
+        if (!replace) {
+          setGenerating(false);
+          return;
+        }
+      }
       setContent(overviewId, ov);
       setContent(guidelinesId, gl);
     } catch (e) {
@@ -794,8 +805,8 @@ function AiDocSection({ block }: { block: FigmaBlock }) {
 
   return (
     <div className="mt-6 flex flex-col gap-6">
-      {/* AI controls bar (edit mode only) */}
-      {isEditing && (
+      {/* AI controls stay hidden until AI Assist is enabled and the primary key is configured. */}
+      {isEditing && assistReady && (
         <div
           className="flex items-center gap-3"
           style={{ borderTop: "1px solid var(--border)", paddingTop: "20px" }}

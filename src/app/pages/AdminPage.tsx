@@ -15,6 +15,7 @@ import { Profile, UserRole } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
 import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import { isHttpStorybookUrl, normalizeStorybookUrl } from "../lib/storybook";
+import { AiAssistAdminSection } from "../components/AiAssistAdminSection";
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
@@ -1059,14 +1060,16 @@ function ApiKeysTab() {
         />
       </section>
 
+      <AiAssistAdminSection anthropic={creds.anthropic} openai={creds.openai} />
+
       {/* AI Models */}
       <section>
         <div className="mb-4">
           <h2 style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--muted-foreground)", margin: "0 0 2px" }}>
-            AI Models
+            AI provider keys
           </h2>
           <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: 0 }}>
-            AI integrations power documentation drafts, content suggestions, and component analysis throughout the app.
+            Save, update, or remove OpenAI and Claude keys. Values stay on the server; only configured status and the last four characters are shown.
           </p>
         </div>
         <div className="flex flex-col gap-4">

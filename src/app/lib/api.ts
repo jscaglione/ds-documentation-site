@@ -2,6 +2,15 @@ import { supabase, isSupabaseConfigured, Profile, UserRole } from "./supabase";
 import type { AddedNavItem, FigmaBlock, StorybookBlock } from "../contexts/EditModeContext";
 import type { DiscoverResult, PreviewComponent } from "./figma/discover";
 import { saveDocComponentProseTo, type ImportedProse } from "./docComponentProse";
+import {
+  AI_ASSIST_SETTING_KEYS,
+  DEFAULT_AI_ASSIST_SETTINGS,
+  parseAiAssistSettings,
+  serializeAiAssistSettings,
+  type AiAssistSettings,
+  type AiAssistStatus,
+  type GeneratedDocCopy,
+} from "./aiAssist";
 
 export type {
   DiscoveredComponent,
@@ -348,8 +357,43 @@ export function aiGenerateDoc(block: {
   nodeType?: string;
   nodeDescription?: string;
   componentProps?: { name: string; type: string; defaultValue?: string; options?: string[] }[];
+  pageTitle?: string;
+  designSystem?: string;
+  section?: string;
+  existingCopy?: Record<string, string>;
+  targetSections?: string[];
+  extraInstructions?: string;
 }) {
-  return invoke<{ overview: string; guidelines: string }>("ai-generate", block);
+  return invoke<GeneratedDocCopy>("ai-generate", block);
+}
+
+export function aiAssistStatus() {
+  return invoke<AiAssistStatus>("ai-generate", { action: "status" });
+}
+
+export async function loadAiAssistSettings(): Promise<AiAssistSettings> {
+  if (!supabase) return DEFAULT_AI_ASSIST_SETTINGS;
+  try {
+    const { data, error } = await supabase
+      .from("site_settings")
+      .select("key, value")
+      .in("key", Object.values(AI_ASSIST_SETTING_KEYS));
+    if (error || !data) return DEFAULT_AI_ASSIST_SETTINGS;
+    const rows: Record<string, string | null> = {};
+    for (const row of data) {
+      rows[row.key as string] = typeof row.value === "string" ? row.value : null;
+    }
+    return parseAiAssistSettings(rows);
+  } catch {
+    return DEFAULT_AI_ASSIST_SETTINGS;
+  }
+}
+
+export async function saveAiAssistSettings(settings: AiAssistSettings): Promise<void> {
+  const rows = serializeAiAssistSettings(settings);
+  for (const [key, value] of Object.entries(rows)) {
+    await saveSiteSetting(key, value);
+  }
 }
 
 // ─── Site settings ───────────────────────────────────────────────────────────

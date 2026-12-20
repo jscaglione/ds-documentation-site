@@ -1,49 +1,29 @@
-// Generates component documentation prose with Claude, server-side, so the
-// Anthropic API key never reaches the browser. Editors and admins only.
+// Generates documentation prose with the admin-selected primary provider.
+// API keys stay server-side. Editors and admins only.
 
-import Anthropic from "npm:@anthropic-ai/sdk@0.70.0";
-import { canEdit, corsHeaders, fail, getCaller, getSecret, json } from "../_shared/util.ts";
+import {
+  buildDocumentationPrompt,
+  generateDocumentationCopy,
+  requestHasContext,
+  type GenerateDocRequest,
+} from "../_shared/aiGenerate.ts";
+import { AI_SETTING_KEYS, parseAiAssistSettings, primaryModel } from "../_shared/aiSettings.ts";
+import { adminClient, canEdit, corsHeaders, fail, getCaller, getSecret, json } from "../_shared/util.ts";
 
-interface ComponentProp {
-  name: string;
-  type: string;
-  defaultValue?: string;
-  options?: string[];
+interface Body extends GenerateDocRequest {
+  action?: string;
 }
 
-interface Body {
-  nodeName?: string;
-  nodeType?: string;
-  nodeDescription?: string;
-  componentProps?: ComponentProp[];
-}
-
-function buildPrompt(b: Body): string {
-  const propsText = b.componentProps?.length
-    ? b.componentProps
-        .map(p =>
-          `- ${p.name} (${p.type.toLowerCase()}${
-            p.options?.length ? `: ${p.options.join(", ")}` : ""
-          })`,
-        )
-        .join("\n")
-    : "No configurable properties";
-
-  return `You are a design system documentation writer. Generate concise, professional documentation for a UI component.
-
-Component name: ${b.nodeName}
-Component type: ${(b.nodeType ?? "").replace(/_/g, " ").toLowerCase()}
-${b.nodeDescription ? `Figma description: ${b.nodeDescription}` : ""}
-Component properties:
-${propsText}
-
-Respond with EXACTLY this format (no markdown headers, no extra text):
-
-OVERVIEW
-[2-3 sentence description of what this component is, its purpose, and when it's used in a design system]
-
-GUIDELINES
-[4-6 bullet points. Each bullet starts with "• " and covers: when to use, when not to use, key behaviors, and accessibility considerations]`;
+async function readSettings() {
+  const { data } = await adminClient()
+    .from("site_settings")
+    .select("key, value")
+    .in("key", [...AI_SETTING_KEYS]);
+  const rows: Record<string, string | null> = {};
+  for (const row of data ?? []) {
+    rows[row.key as string] = typeof row.value === "string" ? row.value : null;
+  }
+  return parseAiAssistSettings(rows);
 }
 
 Deno.serve(async req => {
@@ -51,6 +31,7 @@ Deno.serve(async req => {
   if (req.method !== "POST") return fail(req, "Use POST", 405);
 
   const caller = await getCaller(req);
+  if (!caller) return fail(req, "Sign in to generate documentation.", 401);
   if (!canEdit(caller)) return fail(req, "Editor access required", 403);
 
   let body: Body;
@@ -59,48 +40,50 @@ Deno.serve(async req => {
   } catch {
     return fail(req, "Invalid JSON body");
   }
-  if (!body.nodeName) return fail(req, "nodeName is required");
 
-  const apiKey = await getSecret("anthropic");
-  if (!apiKey) return json(req, { error: "no-key" }, 503);
+  const settings = await readSettings();
+  const provider = settings.primaryProvider;
+  const model = primaryModel(settings);
+  const apiKey = await getSecret(provider);
+  const configured = apiKey.length > 0;
 
-  const client = new Anthropic({ apiKey });
+  if (body.action === "status") {
+    return json(req, {
+      enabled: settings.enabled,
+      provider,
+      model,
+      configured,
+      ready: settings.enabled && configured,
+    });
+  }
 
-  let response;
+  if (!settings.enabled) {
+    return json(req, { error: "ai-disabled" }, 503);
+  }
+  if (!configured) {
+    return json(req, { error: "no-key" }, 503);
+  }
+  if (!requestHasContext(body)) {
+    return fail(req, "pageTitle or nodeName is required");
+  }
+
   try {
-    response = await client.beta.messages.create({
-      model: "claude-opus-5",
-      max_tokens: 16000,
-      output_config: { effort: "medium" },
-      // Opus 5 safety classifiers can decline a request; `fallbacks: "default"`
-      // re-runs it on Anthropic's recommended fallback model server-side.
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      messages: [{ role: "user", content: buildPrompt(body) }],
-      // deno-lint-ignore no-explicit-any
-    } as any);
+    const copy = await generateDocumentationCopy(provider, {
+      apiKey,
+      model,
+      prompt: buildDocumentationPrompt(body),
+    });
+    return json(req, {
+      overview: copy.overview,
+      usageGuidelines: copy.usageGuidelines,
+      accessibilityNotes: copy.accessibilityNotes,
+      guidelines: copy.usageGuidelines,
+      provider,
+      model,
+    });
   } catch (e) {
-    const message = e instanceof Error ? e.message : "Anthropic request failed";
+    const message = e instanceof Error ? e.message : "Documentation generation failed";
     const status = (e as { status?: number })?.status ?? 502;
     return fail(req, message, status >= 400 && status < 600 ? status : 502);
   }
-
-  if (response.stop_reason === "refusal") {
-    return fail(req, "Claude declined to generate documentation for this component", 422);
-  }
-
-  // Thinking is on by default on Opus 5 — pick the text block, not content[0].
-  const text = response.content
-    .filter((b): b is { type: "text"; text: string } => b.type === "text")
-    .map(b => b.text)
-    .join("")
-    .trim();
-
-  const overview = text.match(/OVERVIEW\n([\s\S]+?)(?=\nGUIDELINES|$)/)?.[1]?.trim();
-  const guidelines = text.match(/GUIDELINES\n([\s\S]+)/)?.[1]?.trim();
-
-  return json(req, {
-    overview: overview ?? text.split("\n\n")[0] ?? text,
-    guidelines: guidelines ?? "",
-  });
 });

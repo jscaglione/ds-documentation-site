@@ -63,4 +63,10 @@ describe("edge function copies", () => {
       read("src/app/lib/figma/styleValue.ts"),
     );
   });
+
+  it("keeps AI documentation generation helpers identical inside supabase/functions", () => {
+    expect(read("supabase/functions/_shared/aiGenerate.ts")).toBe(
+      read("src/app/lib/aiGenerate.ts"),
+    );
+  });
 });

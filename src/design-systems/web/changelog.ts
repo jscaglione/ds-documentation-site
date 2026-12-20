@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.19.0",
+    date: "Dec 20, 2026",
+    tag: "minor",
+    summary: "Optional AI Assist can draft documentation from OpenAI or Claude after an admin turns it on.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Settings includes an AI Assist section. An admin can enable the feature, choose OpenAI or Claude as the primary provider, pick a model, and save or remove provider keys. Keys stay on the server; the page shows only configured status.",
+          "When AI Assist is enabled and the primary provider has a saved key, edit mode shows Generate with AI on documentation, component, draft, and imported pages. The dialog names the provider and model, lets the editor choose sections and extra instructions, and shows a preview before any field changes.",
+          "Applying a preview never overwrites existing copy unless the editor chooses Replace. Empty or placeholder fields can be inserted directly. The ai-generate Edge Function reads the primary provider, model, and key on the server.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.18.0",
     date: "Dec 20, 2026",
     tag: "minor",
