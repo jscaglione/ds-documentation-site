@@ -16,8 +16,9 @@ import {
 } from "../_shared/importPlan.ts";
 import { fetchStyleNodeValues } from "../_shared/styleValue.ts";
 import { parseFigmaUrl } from "../_shared/parseFigmaUrl.ts";
+import { privilegedAccess } from "../_shared/accountApproval.ts";
 import {
-  adminClient, canEdit, corsHeaders, fail, getCaller, getSecret, json, type Caller,
+  adminClient, corsHeaders, fail, getCaller, getSecret, json, type Caller,
 } from "../_shared/util.ts";
 
 interface StyleInput {
@@ -77,7 +78,14 @@ Deno.serve(async req => {
   }
 
   const caller = await getCaller(req);
-  if (!canEdit(caller)) return fail(req, "Only an editor or admin can import from Figma", 403);
+  const access = privilegedAccess(caller, "edit");
+  if (!access.ok) {
+    if (access.status === 401) return fail(req, "Sign in to import from Figma.", 401);
+    if (access.message === "Editor access required") {
+      return fail(req, "Only an editor or admin can import from Figma", 403);
+    }
+    return fail(req, access.message, access.status);
+  }
 
   if (body.action === "discard") return discardDrafts(req, body);
   if (body.action === "resync-check") return resyncCheck(req, body);

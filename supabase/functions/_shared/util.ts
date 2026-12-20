@@ -1,5 +1,10 @@
 // Shared helpers for the DS Docs Edge Functions.
 import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import {
+  callerCanEdit,
+  parseApprovalStatus,
+  type ApprovalStatus,
+} from "./accountApproval.ts";
 import { accessControlAllowOrigin } from "./cors.ts";
 import { vaultSecretFunctionMissing } from "./vaultSecret.ts";
 
@@ -50,11 +55,22 @@ export function adminClient(): SupabaseClient {
   );
 }
 
-export type Caller = { id: string; role: "admin" | "editor" | "viewer" } | null;
+export type Caller = {
+  id: string;
+  role: "admin" | "editor" | "viewer";
+  approvalStatus: ApprovalStatus;
+} | null;
+
+function missingApprovalColumn(error: { message?: string; code?: string } | null): boolean {
+  const message = error?.message ?? "";
+  return error?.code === "42703" || /approval_status/i.test(message);
+}
 
 /**
  * Resolve the signed-in user from the request's Authorization header.
  * Returns null for anonymous callers (the anon key alone is not a user).
+ * Until the approval migration is applied, a missing approval_status column
+ * is treated as approved so existing accounts are not locked out.
  */
 export async function getCaller(req: Request): Promise<Caller> {
   const authHeader = req.headers.get("Authorization");
@@ -65,18 +81,35 @@ export async function getCaller(req: Request): Promise<Caller> {
   const { data, error } = await admin.auth.getUser(token);
   if (error || !data.user) return null;
 
-  const { data: profile } = await admin
+  const full = await admin
     .from("profiles")
-    .select("role")
+    .select("role, approval_status")
     .eq("id", data.user.id)
     .single();
 
-  if (!profile) return null;
-  return { id: data.user.id, role: profile.role };
+  let role = full.data?.role as "admin" | "editor" | "viewer" | undefined;
+  let approvalStatus = parseApprovalStatus(full.data?.approval_status);
+
+  if (full.error && missingApprovalColumn(full.error)) {
+    const legacy = await admin
+      .from("profiles")
+      .select("role")
+      .eq("id", data.user.id)
+      .single();
+    role = legacy.data?.role;
+    approvalStatus = "approved";
+  }
+
+  if (!role) return null;
+  return {
+    id: data.user.id,
+    role,
+    approvalStatus: approvalStatus ?? "approved",
+  };
 }
 
 export function canEdit(caller: Caller): boolean {
-  return caller?.role === "admin" || caller?.role === "editor";
+  return callerCanEdit(caller);
 }
 
 /**

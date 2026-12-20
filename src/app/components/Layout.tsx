@@ -15,6 +15,7 @@ import { useNavLayout } from "../hooks/useNavLayout";
 import { sectionLabelForPath } from "../lib/navTrail";
 import { useUnavailableNavRedirect } from "../hooks/useUnavailableNavRedirect";
 import { SetupWizardHost } from "./SetupWizardHost";
+import { AccountApprovalBanner } from "./AccountApprovalBanner";
 
 function LayoutInner() {
   const [navOpen, setNavOpen] = useState(false);
@@ -95,6 +96,7 @@ function LayoutInner() {
           transition: "background 0.3s ease",
         }}
       >
+        <AccountApprovalBanner />
         <main className="max-w-3xl mx-auto px-4 py-8 md:px-6 md:py-10 min-w-0">
           <div className="flex items-center justify-between gap-3 mb-4">
             <BreadcrumbNav />

@@ -3,6 +3,7 @@ import { Outlet } from "react-router";
 import { TopBar } from "./TopBar";
 import { EditModeProvider } from "../contexts/EditModeContext";
 import { SetupWizardHost } from "./SetupWizardHost";
+import { AccountApprovalBanner } from "./AccountApprovalBanner";
 
 export function AdminLayout() {
   return (
@@ -24,6 +25,7 @@ function AdminLayoutInner() {
         isMobileMenuOpen={mobileMenuOpen}
       />
       <div className="pt-14">
+        <AccountApprovalBanner />
         <Outlet />
       </div>
     </div>

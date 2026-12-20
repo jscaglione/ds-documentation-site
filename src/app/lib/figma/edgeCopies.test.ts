@@ -58,6 +58,12 @@ describe("edge function copies", () => {
     );
   });
 
+  it("keeps account approval helpers identical inside supabase/functions", () => {
+    expect(read("supabase/functions/_shared/accountApproval.ts")).toBe(
+      read("src/app/lib/accountApproval.ts"),
+    );
+  });
+
   it("keeps style value extraction identical inside supabase/functions", () => {
     expect(read("supabase/functions/_shared/styleValue.ts")).toBe(
       read("src/app/lib/figma/styleValue.ts"),

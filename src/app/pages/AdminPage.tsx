@@ -7,11 +7,13 @@ import {
 import { ThemeControl } from "../components/ThemeControl";
 import { useSetupWizard } from "../components/SetupWizardHost";
 import {
-  listProfiles, updateProfile, inviteUser, deleteUser,
+  listProfiles, updateProfile, inviteUser, deleteUser, approveUser, rejectUser,
   listCredentials, setCredential, revokeCredential, createCredential, deleteCredential,
   isBuiltinService, CredentialStatus, figmaTestToken,
 } from "../lib/api";
-import { Profile, UserRole } from "../lib/supabase";
+import { Profile, UserRole, ApprovalStatus } from "../lib/supabase";
+import { PendingApprovalsPanel } from "../components/PendingApprovalsPanel";
+import { approvalActionError, approveRoleOrDefault } from "../lib/accountApproval";
 import { useAuth } from "../contexts/AuthContext";
 import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import { isHttpStorybookUrl, normalizeStorybookUrl } from "../lib/storybook";
@@ -101,6 +103,21 @@ function RoleBadge({ role }: { role: UserRole }) {
   );
 }
 
+const APPROVAL_CONFIG: Record<ApprovalStatus, { label: string; bg: string; fg: string }> = {
+  pending:  { label: "Pending",  bg: "var(--warning-muted)", fg: "var(--warning-foreground)" },
+  approved: { label: "Approved", bg: "var(--success-muted)", fg: "var(--success-foreground)" },
+  rejected: { label: "Rejected", bg: "var(--danger-muted)", fg: "var(--danger-foreground)" },
+};
+
+function ApprovalBadge({ status }: { status: ApprovalStatus }) {
+  const c = APPROVAL_CONFIG[status] ?? APPROVAL_CONFIG.approved;
+  return (
+    <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.625rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", padding: "2px 7px", borderRadius: "99px", background: c.bg, color: c.fg, flexShrink: 0 }}>
+      {c.label}
+    </span>
+  );
+}
+
 // ─── Users Tab ────────────────────────────────────────────────────────────────
 
 function UsersTab() {
@@ -110,6 +127,8 @@ function UsersTab() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"all" | ApprovalStatus>("all");
+  const [approveRole, setApproveRole] = useState<Record<string, UserRole>>({});
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editDraft, setEditDraft] = useState<{ name?: string; role?: UserRole }>({});
   const [adding, setAdding] = useState(false);
@@ -121,7 +140,7 @@ function UsersTab() {
     try {
       setUsers(await listProfiles());
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not load users");
+      setError(approvalActionError(e));
     } finally {
       setLoading(false);
     }
@@ -129,10 +148,13 @@ function UsersTab() {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  const filtered = users.filter(u =>
-    u.name.toLowerCase().includes(search.toLowerCase()) ||
-    u.email.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = users.filter(u => {
+    const matchesSearch =
+      u.name.toLowerCase().includes(search.toLowerCase()) ||
+      u.email.toLowerCase().includes(search.toLowerCase());
+    const matchesStatus = statusFilter === "all" || u.approval_status === statusFilter;
+    return matchesSearch && matchesStatus;
+  });
 
   /** Run a mutation, surface its error, and refresh from the server. */
   async function mutate(fn: () => Promise<unknown>) {
@@ -143,7 +165,7 @@ function UsersTab() {
       await refresh();
       return true;
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Something went wrong");
+      setError(approvalActionError(e));
       return false;
     } finally {
       setBusy(false);
@@ -161,6 +183,14 @@ function UsersTab() {
 
   async function removeUser(id: string) {
     if (await mutate(() => deleteUser(id))) setDeleteConfirmId(null);
+  }
+
+  async function approve(id: string, role: UserRole) {
+    await mutate(() => approveUser({ id, role }));
+  }
+
+  async function reject(id: string) {
+    await mutate(() => rejectUser(id));
   }
 
   async function addUser() {
@@ -188,6 +218,13 @@ function UsersTab() {
     <div>
       {error && <ErrorBanner message={error} onDismiss={() => setError(null)} />}
 
+      <PendingApprovalsPanel
+        users={users}
+        busy={busy}
+        onApprove={(id, role) => void approve(id, role)}
+        onReject={id => void reject(id)}
+      />
+
       {/* Toolbar */}
       <div className="flex items-center gap-3 mb-5">
         <div
@@ -205,6 +242,21 @@ function UsersTab() {
         <div style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)" }}>
           {users.length} user{users.length !== 1 ? "s" : ""}
         </div>
+        <select
+          value={statusFilter}
+          aria-label="Filter users by approval status"
+          onChange={e => setStatusFilter(e.target.value as "all" | ApprovalStatus)}
+          style={{ ...{
+            fontFamily: "var(--font-sans)", fontSize: "0.8125rem", padding: "5px 8px",
+            border: "1px solid var(--border)", borderRadius: "var(--radius)",
+            background: "var(--input-background)", color: "var(--foreground)", outline: "none",
+          }, height: "36px" }}
+        >
+          <option value="all">All statuses</option>
+          <option value="pending">Pending</option>
+          <option value="approved">Approved</option>
+          <option value="rejected">Rejected</option>
+        </select>
         <button
           onClick={() => { setAdding(true); setTimeout(() => addNameRef.current?.focus(), 50); }}
           className="flex items-center gap-1.5 px-3 h-9"
@@ -221,9 +273,9 @@ function UsersTab() {
         {/* Header */}
         <div
           className="grid gap-4 px-4 py-2.5"
-          style={{ gridTemplateColumns: "1fr 1fr 120px 80px", background: "var(--muted)", borderBottom: "1px solid var(--border)" }}
+          style={{ gridTemplateColumns: "1fr 1fr 110px 100px 120px", background: "var(--muted)", borderBottom: "1px solid var(--border)" }}
         >
-          {["User", "Email", "Role", ""].map(h => (
+          {["User", "Email", "Role", "Status", ""].map(h => (
             <span key={h} style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.07em", color: "var(--muted-foreground)" }}>
               {h}
             </span>
@@ -249,7 +301,7 @@ function UsersTab() {
               key={user.id}
               className="grid gap-4 px-4 py-3 items-center"
               style={{
-                gridTemplateColumns: "1fr 1fr 120px 80px",
+                gridTemplateColumns: "1fr 1fr 110px 100px 120px",
                 borderBottom: i < filtered.length - 1 || adding ? "1px solid var(--border)" : "none",
                 background: isEditing ? "color-mix(in srgb,var(--primary) 2%,var(--card))" : "var(--card)",
                 transition: "background 0.1s",
@@ -296,6 +348,8 @@ function UsersTab() {
                 <RoleBadge role={user.role} />
               )}
 
+              <ApprovalBadge status={user.approval_status ?? "approved"} />
+
               {/* Actions */}
               <div className="flex items-center gap-1 justify-end">
                 {isEditing ? (
@@ -332,6 +386,15 @@ function UsersTab() {
                   </>
                 ) : (
                   <>
+                    {user.approval_status === "rejected" && (
+                      <button
+                        onClick={() => void approve(user.id, approveRoleOrDefault(approveRole[user.id] ?? user.role))}
+                        title="Approve"
+                        style={{ padding: "3px 8px", fontFamily: "var(--font-sans)", fontSize: "0.6875rem", fontWeight: 600, color: "var(--success-foreground)", background: "var(--success-muted)", border: "none", borderRadius: "var(--radius)", cursor: "pointer" }}
+                      >
+                        Approve
+                      </button>
+                    )}
                     <button
                       onClick={() => startEdit(user)}
                       title="Edit"
@@ -362,7 +425,7 @@ function UsersTab() {
         {adding && (
           <div
             className="grid gap-4 px-4 py-3 items-center"
-            style={{ gridTemplateColumns: "1fr 1fr 120px 80px", background: "color-mix(in srgb,var(--primary) 3%,var(--card))", borderTop: "1px solid var(--border)" }}
+            style={{ gridTemplateColumns: "1fr 1fr 110px 100px 120px", background: "color-mix(in srgb,var(--primary) 3%,var(--card))", borderTop: "1px solid var(--border)" }}
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <UserAvatar name={newDraft.name || "New User"} />
@@ -392,6 +455,7 @@ function UsersTab() {
               <option value="editor">Editor</option>
               <option value="viewer">Viewer</option>
             </select>
+            <span />
             <div className="flex items-center gap-1 justify-end">
               <button
                 onClick={() => void addUser()}
@@ -414,8 +478,8 @@ function UsersTab() {
       </div>
 
       <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--muted-foreground)", margin: "10px 0 0" }}>
-        Inviting a user emails them a link to set a password. They can also sign up themselves — new
-        self-service accounts start as viewers.
+        Inviting a user emails them a link to set a password and approves the account. People who
+        sign up themselves start as pending viewers until an administrator approves them.
       </p>
 
       {/* Role legend */}

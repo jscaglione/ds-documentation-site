@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.20.0",
+    date: "Dec 20, 2026",
+    tag: "minor",
+    summary: "New accounts wait for administrator approval before they can edit or open Settings.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "A new signup starts as pending. The first account on a fresh site is still bootstrapped as an approved admin. Existing accounts stay approved so nobody already using the site is locked out.",
+          "After sign-in, a pending account sees a Pending admin approval notice with Sign out. A rejected account sees Account access not approved. Public documentation stays readable.",
+          "Settings → Users lists pending accounts at the top with Approve and Reject. Approving can assign viewer, editor, or admin, and defaults to viewer. Rejected accounts can be approved later.",
+          "Edit mode, Settings, AI Assist, Figma Import, and the setup wizard stay unavailable until the account is approved. Privileged Edge Functions reject pending and rejected callers.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.19.1",
     date: "Dec 20, 2026",
     tag: "patch",
