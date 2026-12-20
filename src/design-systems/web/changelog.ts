@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.18.0",
+    date: "Dec 20, 2026",
+    tag: "minor",
+    summary: "A first-run setup wizard names the workspace and seeds a blank or starter outline.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "After an admin signs in, an empty workspace opens a setup wizard. The wizard asks for a blank slate or a starter scaffold, a design system name, a default theme, and whether to open Figma Import at the end. Finish writes those choices into the existing documentation store and opens Overview.",
+          "A workspace that already has edits, added pages, hidden pages, or imported components is left alone. Editors, viewers, and signed-out readers never see the automatic wizard.",
+          "Settings includes a Workspace setup card so an admin can run the wizard again. Re-running on a populated workspace shows a warning before the Web navigation outline is replaced.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.17.1",
     date: "Dec 19, 2026",
     tag: "patch",

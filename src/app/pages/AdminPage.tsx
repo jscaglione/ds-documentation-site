@@ -5,6 +5,7 @@ import {
   Check, X, Shield, RefreshCw, Loader2, Sun,
 } from "lucide-react";
 import { ThemeControl } from "../components/ThemeControl";
+import { useSetupWizard } from "../components/SetupWizardHost";
 import {
   listProfiles, updateProfile, inviteUser, deleteUser,
   listCredentials, setCredential, revokeCredential, createCredential, deleteCredential,
@@ -1119,25 +1120,61 @@ const TABS = [
 ] as const;
 
 function AppearanceTab() {
+  const { openWizard } = useSetupWizard();
   return (
-    <section
-      style={{
-        border: "1px solid var(--border)",
-        borderRadius: "var(--radius)",
-        background: "var(--card)",
-        padding: "20px",
-        maxWidth: "32rem",
-      }}
-    >
-      <h2 style={{ fontFamily: "var(--font-sans)", fontSize: "1rem", fontWeight: 600, color: "var(--foreground)", margin: "0 0 6px" }}>
-        Theme
-      </h2>
-      <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: "0 0 16px", lineHeight: 1.6 }}>
-        Light, dark, or match this device. System updates when the device does.
-        The choice is saved in this browser only. The same control is at the bottom of the docs sidebar, so readers who are not admins can set it too.
-      </p>
-      <ThemeControl />
-    </section>
+    <div className="flex flex-col gap-4" style={{ maxWidth: "32rem" }}>
+      <section
+        style={{
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius)",
+          background: "var(--card)",
+          padding: "20px",
+        }}
+      >
+        <h2 style={{ fontFamily: "var(--font-sans)", fontSize: "1rem", fontWeight: 600, color: "var(--foreground)", margin: "0 0 6px" }}>
+          Theme
+        </h2>
+        <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: "0 0 16px", lineHeight: 1.6 }}>
+          Light, dark, or match this device. System updates when the device does.
+          The choice is saved in this browser only. The same control is at the bottom of the docs sidebar, so readers who are not admins can set it too.
+        </p>
+        <ThemeControl />
+      </section>
+
+      <section
+        style={{
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius)",
+          background: "var(--card)",
+          padding: "20px",
+        }}
+      >
+        <h2 style={{ fontFamily: "var(--font-sans)", fontSize: "1rem", fontWeight: 600, color: "var(--foreground)", margin: "0 0 6px" }}>
+          Workspace setup
+        </h2>
+        <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: "0 0 16px", lineHeight: 1.6 }}>
+          Run the first-run wizard to choose a blank slate or a starter scaffold, name the design system, and set a default theme.
+          Re-running it on a populated workspace shows a warning before the navigation outline is replaced.
+        </p>
+        <button
+          type="button"
+          onClick={() => openWizard()}
+          style={{
+            fontFamily: "var(--font-sans)",
+            fontSize: "0.8125rem",
+            fontWeight: 600,
+            color: "var(--primary-foreground)",
+            background: "var(--primary)",
+            border: "none",
+            borderRadius: "var(--radius)",
+            padding: "8px 14px",
+            cursor: "pointer",
+          }}
+        >
+          Run setup wizard
+        </button>
+      </section>
+    </div>
   );
 }
 

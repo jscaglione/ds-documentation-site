@@ -2,11 +2,14 @@ import { useState } from "react";
 import { Outlet } from "react-router";
 import { TopBar } from "./TopBar";
 import { EditModeProvider } from "../contexts/EditModeContext";
+import { SetupWizardHost } from "./SetupWizardHost";
 
 export function AdminLayout() {
   return (
     <EditModeProvider>
-      <AdminLayoutInner />
+      <SetupWizardHost>
+        <AdminLayoutInner />
+      </SetupWizardHost>
     </EditModeProvider>
   );
 }
