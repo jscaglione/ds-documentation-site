@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect, ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, useRef, ReactNode } from "react";
 import { useAuth } from "./AuthContext";
 import { loadDocState, saveDocState, EMPTY_DOC_STATE, DocState } from "../lib/api";
 import { draftEditKeys, editingRequested } from "../lib/docEdits";
@@ -105,6 +105,10 @@ interface EditModeContextValue {
   addStorybookBlock: (pageId: string, block: Omit<StorybookBlock, "id" | "pageId" | "height"> & { height?: number }) => string;
   removeStorybookBlock: (id: string) => void;
   updateStorybookBlockHeight: (id: string, height: number) => void;
+  /** Latest live snapshot of the CMS payload, including unsaved edits. */
+  getDocState: () => DocState;
+  /** Replace every CMS slice and persist it. Used by first-run setup. */
+  replaceDocState: (state: DocState) => Promise<void>;
 }
 
 export const EditModeContext = createContext<EditModeContextValue>({
@@ -136,6 +140,8 @@ export const EditModeContext = createContext<EditModeContextValue>({
   addStorybookBlock: () => "",
   removeStorybookBlock: () => {},
   updateStorybookBlockHeight: () => {},
+  getDocState: () => EMPTY_DOC_STATE,
+  replaceDocState: async () => {},
 });
 
 export function EditModeProvider({ children }: { children: ReactNode }) {
@@ -165,6 +171,7 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
 
   const [storybookBlocks, setStorybookBlocks] = useState<StorybookBlock[]>([]);
   const [savedStorybookBlocks, setSavedStorybookBlocks] = useState<StorybookBlock[]>([]);
+  const snapshotRef = useRef<DocState>(EMPTY_DOC_STATE);
 
   const applyState = useCallback((s: DocState) => {
     setEdits(s.edits);
@@ -179,6 +186,14 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
     setSavedFigmaBlocks(s.figmaBlocks);
     setStorybookBlocks(s.storybookBlocks ?? []);
     setSavedStorybookBlocks(s.storybookBlocks ?? []);
+    snapshotRef.current = {
+      edits: s.edits,
+      hiddenToc: s.hiddenToc,
+      hiddenNav: s.hiddenNav,
+      addedNav: s.addedNav,
+      figmaBlocks: s.figmaBlocks,
+      storybookBlocks: s.storybookBlocks ?? [],
+    };
   }, []);
 
   useEffect(() => {
@@ -316,6 +331,33 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
       .finally(() => setSaving(false));
   }, [edits, hiddenTocIds, hiddenNavItems, addedNavItems, figmaBlocks, storybookBlocks]);
 
+  snapshotRef.current = {
+    edits,
+    hiddenToc: [...hiddenTocIds],
+    hiddenNav: [...hiddenNavItems],
+    addedNav: addedNavItems,
+    figmaBlocks,
+    storybookBlocks,
+  };
+
+  const getDocState = useCallback(() => snapshotRef.current, []);
+
+  const replaceDocState = useCallback(async (state: DocState) => {
+    applyState(state);
+    if (!isSupabaseConfigured) return;
+    setSaving(true);
+    setSyncError(null);
+    try {
+      await saveDocState(state);
+    } catch (e) {
+      const message = e instanceof Error ? e.message : "Save failed";
+      setSyncError(message);
+      throw e instanceof Error ? e : new Error(message);
+    } finally {
+      setSaving(false);
+    }
+  }, [applyState]);
+
   const discardEdits = useCallback(() => {
     if (!isSupabaseConfigured) {
       applyState(EMPTY_DOC_STATE);
@@ -371,6 +413,7 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
         addedNavItems, addNavItem, removeAddedNavItem,
         figmaBlocks, addFigmaBlock, removeFigmaBlock, updateFigmaBlockHeight, updateFigmaBlock,
         storybookBlocks, addStorybookBlock, removeStorybookBlock, updateStorybookBlockHeight,
+        getDocState, replaceDocState,
       }}
     >
       {children}
