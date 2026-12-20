@@ -129,9 +129,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabase) return;
+    const client = supabase;
     let cancelled = false;
 
-    supabase.auth.getSession().then(async ({ data }) => {
+    client.auth.getSession().then(async ({ data }) => {
       if (cancelled) return;
       applyRecovery("INITIAL_SESSION", Boolean(data.session));
       setSession(data.session);
@@ -139,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!cancelled) setLoading(false);
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange(async (event, next) => {
+    const { data: sub } = client.auth.onAuthStateChange(async (event, next) => {
       if (cancelled) return;
       applyRecovery(event, Boolean(next));
       setSession(next);
@@ -148,7 +149,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
 
     function refreshProfile() {
-      supabase.auth.getSession().then(async ({ data }) => {
+      client.auth.getSession().then(async ({ data }) => {
         if (cancelled || !data.session) return;
         setProfile(await fetchProfile(data.session.user.id));
       });

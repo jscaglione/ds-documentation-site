@@ -285,7 +285,7 @@ export function SearchField({
   }, [drawerOpen, focusNonce]);
 
   useEffect(() => {
-    function onKey(event: KeyboardEvent) {
+    function onKey(event: globalThis.KeyboardEvent) {
       const target = typingFromTarget(event.target);
       const action = applySearchKey(
         {

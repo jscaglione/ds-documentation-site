@@ -19,6 +19,21 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
+    version: "2.19.3",
+    date: "Dec 20, 2026",
+    tag: "patch",
+    summary: "TypeScript checking and GitHub Actions CI now run on every change to main.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "The documentation app, tests, and Vite config are typechecked with tsc --noEmit. npm run typecheck reports type errors that the Vite build previously ignored.",
+          "GitHub Actions runs on pushes to main and on pull requests targeting main. The workflow installs dependencies, typechecks, runs tests, builds the site, and confirms dist/storybook/index.json is valid JSON.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.19.2",
     date: "Dec 20, 2026",
     tag: "patch",
