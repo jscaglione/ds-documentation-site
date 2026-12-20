@@ -1,6 +1,7 @@
 import type { DesignSystem } from "../../design-systems/createDesignSystem";
 import { dsPath } from "../../design-systems/createDesignSystem";
 import type { AddedNavRef, LabelReader } from "./navTrail";
+import { hiddenNavKey } from "./navDeletion";
 import {
   DRAFT_DESCRIPTION_FALLBACK,
   DRAFT_TITLE_FALLBACK,
@@ -453,9 +454,11 @@ export function buildSearchIndex(input: {
   segments: DesignSystem[];
   read: LabelReader;
   addedNavItems: AddedNavRef[];
+  hiddenNavItems?: Iterable<string>;
   components?: ImportedSearchInput[];
 }): SearchRecord[] {
   const { segments, read, addedNavItems } = input;
+  const hidden = new Set(input.hiddenNavItems ?? []);
   const records: SearchRecord[] = [];
   const orderOf = new Map(segments.map((segment, index) => [segment.id, index]));
 
@@ -464,6 +467,7 @@ export function buildSearchIndex(input: {
     for (const section of segment.nav) {
       const sectionLabel = cleanSpaces(readText(read, navSectionId(segment.id, section.title), section.title)) || section.title;
       for (const item of section.items) {
+        if (hidden.has(hiddenNavKey(segment.id, item.path))) continue;
         const copy = pageCopy(segment, item.path, item.label);
         const navLabel = readText(read, navLabelId(item.path), item.label);
         const pageTitle = readText(read, copy.titleKey, copy.titleFallback);

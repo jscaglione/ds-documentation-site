@@ -15,6 +15,12 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
           "Settings includes a Workspace setup card so an admin can run the wizard again. Re-running on a populated workspace shows a warning before the Web navigation outline is replaced.",
         ],
       },
+      {
+        type: "fixed",
+        items: [
+          "Search lists only pages that are still in the sidebar. After the starter scaffold or blank slate is applied, pages left out of that outline — including Icons and the sample components — no longer appear in search. The same filter applies to any page removed from the sidebar, and the result list updates as soon as setup finishes.",
+        ],
+      },
     ],
   },
   {
