@@ -195,6 +195,7 @@ export function ImportedComponentPage() {
       />
     );
   }
+  const loaded = component;
 
   function commitProse(field: keyof ImportedProse, value: string) {
     const draft = { ...proseRef.current, [field]: value };
@@ -206,7 +207,7 @@ export function ImportedComponentPage() {
     proseRef.current = result.prose;
     setProse(result.prose);
     if (normalized) setResetKey(key => key + 1);
-    rememberImportedProse(component.slug, result.prose);
+    rememberImportedProse(loaded.slug, result.prose);
 
     if (result.titleReverted && !result.changed) {
       setSaveStatus("error");
@@ -216,8 +217,8 @@ export function ImportedComponentPage() {
     if (!result.changed) return;
 
     const pending = {
-      id: component.id,
-      slug: component.slug,
+      id: loaded.id,
+      slug: loaded.slug,
       prose: result.prose,
       titleReverted: result.titleReverted,
     };
@@ -264,8 +265,8 @@ export function ImportedComponentPage() {
     setSaving(true);
     setNotice("");
     try {
-      await figmaDiscardDrafts({ componentIds: [component.id] });
-      forgetImportedProse(component.slug);
+      await figmaDiscardDrafts({ componentIds: [loaded.id] });
+      forgetImportedProse(loaded.slug);
       navigate("/components/drafts");
     } catch (e) {
       setNotice(e instanceof Error ? e.message : "Could not discard this draft");
@@ -277,15 +278,15 @@ export function ImportedComponentPage() {
     setSaving(true);
     setNotice("");
     try {
-      const next = component.status !== "published";
-      await setDocComponentPublished(component.id, next);
+      const next = loaded.status !== "published";
+      await setDocComponentPublished(loaded.id, next);
       setLoad({
         state: "ready",
         component: {
-          ...component,
-          displayName: prose.displayName || component.displayName,
+          ...loaded,
+          displayName: prose.displayName || loaded.displayName,
           content: {
-            ...component.content,
+            ...loaded.content,
             description: prose.description,
             body: prose.body,
           },

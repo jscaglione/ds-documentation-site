@@ -6,8 +6,15 @@ import {
   parsePluginExportText,
   planPluginImport,
   sourceUrlForFileKey,
+  type PluginExportResult,
   type PluginExportV1,
 } from "./pluginExport";
+
+function exportErrors(result: PluginExportResult): string[] {
+  expect(result.ok).toBe(false);
+  if (result.ok) throw new Error("expected the plugin export to be rejected");
+  return result.errors;
+}
 
 const EXPORTED_AT = "2026-12-17T15:04:00.000Z";
 
@@ -150,18 +157,16 @@ describe("parsePluginExport", () => {
   });
 
   it("rejects malformed JSON, the wrong shape, and an empty paste", () => {
-    expect(parsePluginExportText("").errors).toEqual(["Paste a JSON export or choose a .json file."]);
-    expect(parsePluginExportText("{").errors[0]).toMatch(/not valid JSON/);
-    expect(parsePluginExportText("[]").errors[0]).toMatch(/JSON object/);
-    expect(parsePluginExport(null).errors[0]).toMatch(/JSON object/);
+    expect(exportErrors(parsePluginExportText(""))).toEqual(["Paste a JSON export or choose a .json file."]);
+    expect(exportErrors(parsePluginExportText("{"))[0]).toMatch(/not valid JSON/);
+    expect(exportErrors(parsePluginExportText("[]"))[0]).toMatch(/JSON object/);
+    expect(exportErrors(parsePluginExport(null))[0]).toMatch(/JSON object/);
   });
 
   it("rejects a missing or unsupported schema version", () => {
     const missing = payload();
     delete missing.schemaVersion;
-    expect(parsePluginExport(missing).ok).toBe(false);
-    if (parsePluginExport(missing).ok) return;
-    expect(parsePluginExport(missing).errors[0]).toMatch(/missing schemaVersion/);
+    expect(exportErrors(parsePluginExport(missing))[0]).toMatch(/missing schemaVersion/);
 
     expect(parsePluginExport(payload({ schemaVersion: 2 })).ok).toBe(false);
     const wrong = parsePluginExport(payload({ schemaVersion: 2 }));

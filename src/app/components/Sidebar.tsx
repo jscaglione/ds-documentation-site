@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useLayoutEffect, CSSProperties, RefObject } from "react";
+import { useState, useEffect, useRef, useLayoutEffect, CSSProperties, MutableRefObject, RefObject } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { ChevronDown, Github, LogIn, LogOut, Menu, Settings, X } from "lucide-react";
 import { ThemeControl } from "./ThemeControl";
@@ -115,8 +115,8 @@ interface SidebarProps {
   expandSection: string | null;
   onClose: () => void;
   onOpen: (sectionTitle: string | null) => void;
-  returnFocusRef: RefObject<HTMLElement | null>;
-  menuButtonRef: RefObject<HTMLButtonElement | null>;
+  returnFocusRef: MutableRefObject<HTMLElement | null>;
+  menuButtonRef: RefObject<HTMLButtonElement>;
 }
 
 function sectionInitials(title: string) {

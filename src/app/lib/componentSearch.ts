@@ -248,9 +248,9 @@ function snippetFor(query: string, record: SearchRecord, matchedTitle: number): 
   const description = record.descriptions.map(cleanSpaces).find(Boolean) ?? "";
   if (matchedTitle > 0 && description) return clip(description);
   const fields = fieldsOf(record).filter(field => cleanSpaces(field.text));
-  let best: Field | null = null;
-  let bestScore = 0;
-  const consider = (q: string) => {
+  const consider = (q: string, current: Field | null, currentScore: number) => {
+    let best = current;
+    let bestScore = currentScore;
     for (const field of fields) {
       if (field.kind === "title" || field.kind === "segment") continue;
       const score = scoreText(q, field.text, field.weights);
@@ -259,13 +259,17 @@ function snippetFor(query: string, record: SearchRecord, matchedTitle: number): 
         best = field;
       }
     }
+    return { best, bestScore };
   };
-  consider(query);
-  if (!best) {
-    for (const token of norm(query).split(" ").filter(Boolean)) consider(token);
+  let picked = consider(query, null, 0);
+  if (!picked.best) {
+    for (const token of norm(query).split(" ").filter(Boolean)) {
+      picked = consider(token, picked.best, picked.bestScore);
+    }
   }
-  if (best?.kind === "keyword") return `Variant: ${cleanSpaces(best.text)}`;
-  if (best?.kind === "description") return clip(best.text);
+  const matched = picked.best;
+  if (matched?.kind === "keyword") return `Variant: ${cleanSpaces(matched.text)}`;
+  if (matched?.kind === "description") return clip(matched.text);
   if (description) return clip(description);
   if (record.kind === "draft" && record.sectionLabel) return record.sectionLabel;
   return "";
@@ -581,7 +585,13 @@ export function shortcutLabel(platform?: string): string {
   return /Mac|iPhone|iPad|iPod/.test(value) ? "⌘K" : "Ctrl+K";
 }
 
-export function typingFromTarget(target: EventTarget | null): { typing: boolean; inSearch: boolean } {
+export function typingFromTarget(
+  target: EventTarget | {
+    isContentEditable?: boolean;
+    tagName?: string;
+    getAttribute?: (name: string) => string | null;
+  } | null,
+): { typing: boolean; inSearch: boolean } {
   if (!target || typeof target !== "object") return { typing: false, inSearch: false };
   const el = target as {
     isContentEditable?: boolean;
