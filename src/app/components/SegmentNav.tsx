@@ -1,9 +1,11 @@
 import { useNavigate } from "react-router";
-import { SEGMENTS, Segment } from "./segment-data";
+import { Segment } from "./segment-data";
 import { useSegment } from "../contexts/SegmentContext";
+import { useMainNavigation } from "../contexts/MainNavigationContext";
 
 export function SegmentNav() {
   const { activeSegment, setActiveSegment } = useSegment();
+  const { visibleSystems } = useMainNavigation();
   const navigate = useNavigate();
 
   function handleSelect(segment: Segment) {
@@ -20,7 +22,7 @@ export function SegmentNav() {
         borderBottom: "1px solid var(--border)",
       }}
     >
-      {SEGMENTS.map(segment => {
+      {visibleSystems.map(segment => {
         const isActive = segment.id === activeSegment.id;
 
         return (

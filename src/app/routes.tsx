@@ -10,6 +10,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { ForgotPasswordPage } from "./pages/ForgotPasswordPage";
 import { ResetPasswordPage } from "./pages/ResetPasswordPage";
 import { RequireRole } from "./components/RequireRole";
+import { DynamicSegmentPage } from "./pages/DynamicSegmentPage";
 
 export const router = createBrowserRouter([
   {
@@ -48,6 +49,8 @@ export const router = createBrowserRouter([
       { path: "components/drafts", Component: ComponentDraftsPage },
       { path: "components/:slug", Component: ImportedComponentPage },
       { path: "drafts/:id", Component: DraftPage },
+      { path: ":segmentSlug", Component: DynamicSegmentPage },
+      { path: ":segmentSlug/*", Component: DynamicSegmentPage },
     ],
   },
 ]);

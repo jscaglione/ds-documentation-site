@@ -16,7 +16,7 @@ import {
   type SearchHit,
 } from "../lib/componentSearch";
 import { readImportedProse, subscribeDocComponentLabels } from "../lib/docComponentLabels";
-import { SEGMENTS } from "./segment-data";
+import { useMainNavigation } from "../contexts/MainNavigationContext";
 
 let importedRows: ImportedSearchInput[] = [];
 let importedState: "idle" | "loading" | "ready" = "idle";
@@ -240,6 +240,7 @@ export function SearchField({
 }) {
   const navigate = useNavigate();
   const { activeSegment, setActiveSegment } = useSegment();
+  const { visibleSystems } = useMainNavigation();
   const { getContent, addedNavItems, hiddenNavItems } = useEditMode();
   const listId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -260,13 +261,13 @@ export function SearchField({
   const index = useMemo(() => {
     void proseTick;
     return buildSearchIndex({
-      segments: SEGMENTS,
+      segments: visibleSystems,
       read: getContent,
       addedNavItems,
       hiddenNavItems,
       components: withSessionProse(imported),
     });
-  }, [getContent, addedNavItems, hiddenNavItems, imported, proseTick]);
+  }, [getContent, addedNavItems, hiddenNavItems, imported, proseTick, visibleSystems]);
 
   const hits = useMemo(() => searchRecords(index, query), [index, query]);
   const show = focused && !dismissed && query.trim().length > 0;
@@ -334,7 +335,7 @@ export function SearchField({
   function choose(hit: SearchHit) {
     const currentId = activeSegment?.id ?? "";
     if (shouldSwitchSegment(currentId, hit)) {
-      const segment = SEGMENTS.find(entry => entry.id === hit.segmentId);
+      const segment = visibleSystems.find(entry => entry.id === hit.segmentId);
       if (segment) {
         try {
           localStorage.setItem("ds-active-segment", segment.id);

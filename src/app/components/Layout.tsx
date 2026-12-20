@@ -14,6 +14,8 @@ import { BreadcrumbNav, PageNavigation } from "./DocTrail";
 import { useNavLayout } from "../hooks/useNavLayout";
 import { sectionLabelForPath } from "../lib/navTrail";
 import { useUnavailableNavRedirect } from "../hooks/useUnavailableNavRedirect";
+import { useMainNavigationRedirect } from "../hooks/useMainNavigationRedirect";
+import { useMainNavigation } from "../contexts/MainNavigationContext";
 import { SetupWizardHost } from "./SetupWizardHost";
 import { AccountApprovalBanner } from "./AccountApprovalBanner";
 
@@ -27,6 +29,8 @@ function LayoutInner() {
   const { activeSegment } = useSegment();
   const { isEditing, getContent, addedNavItems } = useEditMode();
   const unavailableNavPage = useUnavailableNavRedirect();
+  useMainNavigationRedirect();
+  useMainNavigation();
   const sectionLabel = sectionLabelForPath(
     location.pathname,
     activeSegment.id,

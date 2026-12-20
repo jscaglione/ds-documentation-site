@@ -254,8 +254,8 @@ export function PlaceholderPage({ title, description }: PlaceholderPageProps) {
               <li key={s}>— {s}</li>
             ))}
           </ul>
-          <Link
-            to="/"
+            <Link
+              to={activeSegment?.defaultPath || "/"}
             style={{
               fontFamily: "var(--font-sans)",
               fontSize: "0.875rem",

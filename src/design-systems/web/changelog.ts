@@ -2,6 +2,30 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.21.0",
+    date: "Dec 20, 2026",
+    tag: "minor",
+    summary: "Admins can add, rename, reorder, hide, and delete top-level documentation sections.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Settings includes a Navigation tab for admins. Each top-level section shows its label, URL prefix, child page count, and whether it is visible.",
+          "Admins can add a section from a Blank, Web, Mobile, Marketing, Data & Analytics, or Internal Tools scaffold. The URL slug is generated from the label and can be edited before save.",
+          "Existing sections can be renamed, reordered, shown, hidden, or deleted. Deleting asks for confirmation and reports how many child pages the section contains. The last remaining visible section cannot be hidden or deleted.",
+          "Custom sections and their scaffolded pages render with the docs chrome: segment switcher, sidebar, breadcrumbs, previous and next links, table of contents, edit mode, and Component Search.",
+        ],
+      },
+      {
+        type: "changed",
+        items: [
+          "Main navigation is stored in site settings under main_navigation. Visitors can read it, and only admins can change it. When the setting is missing, invalid, or Supabase is unavailable, the site keeps the built-in Web, Mobile, Marketing, Data & Analytics, and Internal Tools sections.",
+          "Hidden sections and their pages stay out of the public segment switcher, sidebar, and Component Search.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.20.0",
     date: "Dec 20, 2026",
     tag: "minor",

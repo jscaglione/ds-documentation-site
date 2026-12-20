@@ -1,18 +1,23 @@
 import type { DesignSystem } from "./createDesignSystem";
 
 export const DESIGN_SYSTEMS: DesignSystem[] = [];
+export const ALL_DESIGN_SYSTEMS: DesignSystem[] = [];
 
-export function setDesignSystems(systems: DesignSystem[]) {
+export function setDesignSystems(systems: DesignSystem[], allSystems: DesignSystem[] = systems) {
   DESIGN_SYSTEMS.length = 0;
   DESIGN_SYSTEMS.push(...systems);
+  ALL_DESIGN_SYSTEMS.length = 0;
+  ALL_DESIGN_SYSTEMS.push(...allSystems);
 }
 
 export function matchDesignSystem(pathname: string): DesignSystem {
-  const prefixed = DESIGN_SYSTEMS
+  const pool = ALL_DESIGN_SYSTEMS.length ? ALL_DESIGN_SYSTEMS : DESIGN_SYSTEMS;
+  const prefixed = pool
     .filter(ds => ds.basePath)
     .sort((a, b) => b.basePath.length - a.basePath.length);
   const hit = prefixed.find(ds =>
     pathname === ds.basePath || pathname.startsWith(`${ds.basePath}/`),
   );
-  return hit ?? DESIGN_SYSTEMS.find(ds => !ds.basePath) ?? DESIGN_SYSTEMS[0];
+  if (hit) return hit;
+  return pool.find(ds => !ds.basePath) ?? DESIGN_SYSTEMS[0] ?? pool[0];
 }

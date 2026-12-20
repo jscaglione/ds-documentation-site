@@ -8,7 +8,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { EditableText } from "./EditableText";
 import { navLabelId, navSectionId } from "../lib/docEdits";
 import { planAfterHidingNavItem, planAfterRemovingDraft } from "../lib/navDeletion";
-import { SEGMENTS } from "./segment-data";
+import { useMainNavigation } from "../contexts/MainNavigationContext";
 import { SearchField } from "./ComponentSearch";
 import { NavLayout, readNavLayout, usePrefersReducedMotion } from "../hooks/useNavLayout";
 import { useOverlayDialog } from "../hooks/useOverlayDialog";
@@ -177,6 +177,7 @@ export function Sidebar({
   const location = useLocation();
   const navigate = useNavigate();
   const { activeSegment, setActiveSegment } = useSegment();
+  const { visibleSystems } = useMainNavigation();
   const asideRef = useRef<HTMLElement>(null);
   const railRef = useRef<HTMLElement>(null);
   const reduceMotion = usePrefersReducedMotion();
@@ -375,7 +376,7 @@ export function Sidebar({
             className="flex items-center gap-1 overflow-x-auto overflow-y-hidden px-2"
             style={{ borderBottom: "1px solid var(--sidebar-border)", minHeight: 52 }}
           >
-            {SEGMENTS.map(segment => {
+            {visibleSystems.map(segment => {
               const isActive = segment.id === activeSegment.id;
               return (
                 <button

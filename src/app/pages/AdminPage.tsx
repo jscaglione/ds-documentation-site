@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { Link } from "react-router";
 import {
   Users, Key, ChevronRight, Plus, Pencil, Trash2,
-  Check, X, Shield, RefreshCw, Loader2, Sun,
+  Check, X, Shield, RefreshCw, Loader2, Sun, Compass,
 } from "lucide-react";
 import { ThemeControl } from "../components/ThemeControl";
 import { useSetupWizard } from "../components/SetupWizardHost";
@@ -18,6 +18,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import { isHttpStorybookUrl, normalizeStorybookUrl } from "../lib/storybook";
 import { AiAssistAdminSection } from "../components/AiAssistAdminSection";
+import { NavigationAdminTab } from "../components/NavigationAdminTab";
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
@@ -1182,6 +1183,7 @@ function ApiKeysTab() {
 
 const TABS = [
   { id: "appearance", label: "Appearance", icon: Sun },
+  { id: "navigation", label: "Navigation", icon: Compass },
   { id: "apikeys", label: "Integrations", icon: Key   },
   { id: "users",   label: "Users",    icon: Users },
 ] as const;
@@ -1285,13 +1287,13 @@ export function AdminPage() {
                 Settings
               </h1>
               <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: 0 }}>
-                Choose a theme for this browser, set the Storybook URL, add API integrations, and manage users and roles
+                Choose a theme for this browser, manage main navigation, set the Storybook URL, add API integrations, and manage users and roles
               </p>
             </div>
           </div>
 
           {/* Tabs */}
-          <div className="flex items-end gap-0 -mb-px">
+          <div className="flex items-end gap-0 -mb-px overflow-x-auto">
             {TABS.map(tab => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -1322,6 +1324,7 @@ export function AdminPage() {
       {/* Tab content */}
       <div className="max-w-5xl mx-auto px-6 py-8">
         {activeTab === "appearance" && <AppearanceTab />}
+        {activeTab === "navigation" && <NavigationAdminTab />}
         {activeTab === "users"   && <UsersTab />}
         {activeTab === "apikeys" && <ApiKeysTab />}
       </div>
