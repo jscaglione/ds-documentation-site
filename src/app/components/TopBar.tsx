@@ -6,6 +6,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { FigmaImportDialog } from "./FigmaImportDialog";
 import { SearchField } from "./ComponentSearch";
 import { FIGMA_IMPORT_AFTER_SETUP_KEY, readSessionFlag, workspaceNameFromEdits, writeSessionFlag } from "../lib/workspaceSetup";
+import { VersionBadge } from "./VersionBadge";
 
 interface TopBarProps {
   onMobileMenuToggle: () => void;
@@ -110,7 +111,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
 
       {/* Version badge */}
       <div
-        className={`shrink-0 px-2 py-0.5 items-center ${slimMobile ? "hidden md:flex" : "hidden sm:flex"}`}
+        className={`shrink-0 px-2 py-0.5 items-center gap-1.5 ${slimMobile ? "hidden md:flex" : "hidden sm:flex"}`}
         style={{
           background: "var(--secondary)",
           borderRadius: "var(--radius)",
@@ -121,7 +122,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
           letterSpacing: "0.02em",
         }}
       >
-        v2.6.0
+        <VersionBadge />
       </div>
 
       {/* Search */}

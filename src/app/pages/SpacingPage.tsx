@@ -2,7 +2,7 @@ import { DocPage, DocSection, DocBulletList } from "../components/DocPage";
 import { EditableText } from "../components/EditableText";
 import { fieldEditKey } from "../lib/docEdits";
 
-const SPACING_SCALE = [
+export const SPACING_SCALE = [
   { name: "0", px: "0px", rem: "0rem", use: "—" },
   { name: "0.5", px: "2px", rem: "0.125rem", use: "Micro gaps, border offsets" },
   { name: "1", px: "4px", rem: "0.25rem", use: "Icon-to-label gaps" },
