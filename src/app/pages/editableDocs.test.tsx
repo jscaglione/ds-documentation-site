@@ -262,6 +262,10 @@ describe("other documentation pages", () => {
     expectEdit(html, "overview-hero-title");
     expectEdit(html, "overview-explore-title");
     expectEdit(html, "overview-stat-label-components");
+    expect(html).toContain("WCAG AA");
+    expect(html).not.toContain("210+");
+    expect(html).not.toContain("320+");
+    expect(html).not.toContain("Version 2.6.0");
     expectEdit(html, "overview-link-components-title");
     expectEdit(html, "overview-link-colors-description");
     expectEdit(html, "overview-recent-title");

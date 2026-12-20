@@ -12,6 +12,8 @@ import { SEGMENTS } from "./segment-data";
 import { SearchField } from "./ComponentSearch";
 import { NavLayout, readNavLayout, usePrefersReducedMotion } from "../hooks/useNavLayout";
 import { useOverlayDialog } from "../hooks/useOverlayDialog";
+import { sidebarUpdatedText, sidebarVersionText } from "../lib/release";
+import { BetaPill } from "./VersionBadge";
 
 /**
  * Inline rename input — mounts focused with cursor at end.
@@ -834,11 +836,12 @@ export function Sidebar({
         {/* Footer */}
         <div className="shrink-0 px-3 py-3 border-t" style={{ borderColor: "var(--sidebar-border)" }}>
           <ThemeControl />
-          <div style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", color: "var(--muted-foreground)", marginTop: "10px" }}>
-            Design System v2.6.0
+          <div className="flex items-center gap-1.5 flex-wrap" style={{ fontFamily: "var(--font-sans)", fontSize: "0.6875rem", color: "var(--muted-foreground)", marginTop: "10px" }}>
+            <span>{sidebarVersionText()}</span>
+            <BetaPill />
           </div>
           <div style={{ fontFamily: "var(--font-sans)", fontSize: "0.625rem", color: "var(--muted-foreground)", marginTop: "2px" }}>
-            Last updated December 2026
+            {sidebarUpdatedText()}
           </div>
         </div>
 
