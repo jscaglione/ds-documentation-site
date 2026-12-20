@@ -7,6 +7,7 @@ import { useEditMode } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { EditableText } from "./EditableText";
 import { navLabelId, navSectionId } from "../lib/docEdits";
+import { planAfterHidingNavItem, planAfterRemovingDraft } from "../lib/navDeletion";
 import { SEGMENTS } from "./segment-data";
 import { SearchField } from "./ComponentSearch";
 import { NavLayout, usePrefersReducedMotion } from "../hooks/useNavLayout";
@@ -231,6 +232,26 @@ export function Sidebar({
 
   function isItemActive(path: string) {
     return path === "/" ? location.pathname === "/" : location.pathname === path;
+  }
+
+  function hideBuiltInPage(path: string) {
+    const plan = planAfterHidingNavItem(location.pathname, activeSegment.id, path, {
+      hiddenNavItems,
+      addedNavItems,
+      activeSegmentId: activeSegment.id,
+    });
+    hideNavItem(activeSegment.id, path);
+    if (plan) navigate(plan.to, { replace: plan.replace });
+  }
+
+  function removeDraftPage(id: string) {
+    const plan = planAfterRemovingDraft(location.pathname, id, {
+      hiddenNavItems,
+      addedNavItems,
+      activeSegmentId: activeSegment.id,
+    });
+    removeAddedNavItem(id);
+    if (plan) navigate(plan.to, { replace: plan.replace });
   }
 
   const accentColor = activeSegment.color;
@@ -595,7 +616,7 @@ export function Sidebar({
                               )}
                               {!isRenaming && (
                                 <DeleteButton
-                                  onClick={() => hideNavItem(activeSegment.id, item.path)}
+                                  onClick={() => hideBuiltInPage(item.path)}
                                   title="Remove from sidebar"
                                 />
                               )}
@@ -719,7 +740,7 @@ export function Sidebar({
                               )}
                               {!isRenaming && (
                                 <DeleteButton
-                                  onClick={() => removeAddedNavItem(addedItem.id)}
+                                  onClick={() => removeDraftPage(addedItem.id)}
                                   title="Remove this page"
                                 />
                               )}

@@ -12,8 +12,42 @@ import {
 
 export function DraftPage() {
   const { id = "" } = useParams<{ id: string }>();
-  const { isEditing, getContent } = useEditMode();
+  const { isEditing, getContent, addedNavItems, loading } = useEditMode();
   const keys = draftEditKeys(id);
+  const exists = addedNavItems.some(item => item.id === id);
+
+  if (!loading && !exists) {
+    return (
+      <div>
+        <h1
+          style={{
+            fontFamily: "var(--font-sans)",
+            fontSize: "2rem",
+            fontWeight: 700,
+            letterSpacing: "-0.03em",
+            lineHeight: 1.2,
+            color: "var(--foreground)",
+            margin: "0 0 0.75rem",
+          }}
+        >
+          Page removed
+        </h1>
+        <p
+          style={{
+            fontFamily: "var(--font-sans)",
+            fontSize: "1rem",
+            color: "var(--muted-foreground)",
+            lineHeight: 1.65,
+            margin: 0,
+            maxWidth: "62ch",
+          }}
+        >
+          This page is no longer in the documentation.
+        </p>
+      </div>
+    );
+  }
+
   const sectionTitle = getContent(keys.sectionTitle, DRAFT_SECTION_TITLE_FALLBACK);
   const body = getContent(keys.body, DRAFT_BODY_FALLBACK);
   const showPlaceholder = !isEditing && draftShowsPlaceholder({ sectionTitle, body });
