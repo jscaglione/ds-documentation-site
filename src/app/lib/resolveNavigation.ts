@@ -211,7 +211,15 @@ export function matchResolvedSystem(pathname: string, systems: DesignSystem[]): 
     pathname === system.basePath || pathname.startsWith(`${system.basePath}/`),
   );
   if (hit) return hit;
-  return systems.find(system => !system.basePath);
+  const first = pathname.split("/").filter(Boolean)[0];
+  const root = systems.find(system => !system.basePath);
+  if (!first) return root;
+  if (root && isRootWebSegment(first)) return root;
+  return undefined;
+}
+
+function isRootWebSegment(segment: string): boolean {
+  return segment === "getting-started" || segment === "foundations" || segment === "changelog" || segment === "components";
 }
 
 export function firstVisiblePath(resolved: ResolvedNavigation): string {

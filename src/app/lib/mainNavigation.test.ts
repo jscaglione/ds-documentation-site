@@ -276,6 +276,7 @@ describe("routing, visibility, ordering, and search", () => {
     expect(findSystemRoute(partners!, "/partners")?.Component).toBeTruthy();
     expect(findSystemRoute(partners!, "/partners/components/hero")).toBeTruthy();
     expect(matchDesignSystem("/partners/components/hero")?.id).toBe("custom-partners");
+    expect(matchDesignSystem("/partners")?.id).toBe("custom-partners");
   });
 
   it("registers dynamic segment routes beside the built-in docs routes", () => {
