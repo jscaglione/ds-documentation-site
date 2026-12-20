@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback, ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { supabase, isSupabaseConfigured, initialAuthCallback, Profile, UserRole } from "../lib/supabase";
+import { supabase, isSupabaseConfigured, initialAuthCallback, Profile, UserRole, ApprovalStatus } from "../lib/supabase";
+import { authPermissions } from "../lib/accountApproval";
 
 const RECOVERY_KEY = "ds-password-recovery";
 
@@ -29,6 +30,8 @@ interface AuthContextValue {
   loading: boolean;
   canEdit: boolean;
   isAdmin: boolean;
+  approvalStatus: ApprovalStatus | null;
+  isApproved: boolean;
   /**
    * True while a password-recovery session still needs a new password.
    * Login must not send this session into the app.
@@ -47,6 +50,8 @@ export const AuthContext = createContext<AuthContextValue>({
   loading: true,
   canEdit: false,
   isAdmin: false,
+  approvalStatus: null,
+  isApproved: false,
   passwordRecovery: false,
   clearPasswordRecovery: () => {},
   signIn: async () => {},
@@ -56,12 +61,27 @@ export const AuthContext = createContext<AuthContextValue>({
 
 async function fetchProfile(userId: string): Promise<Profile | null> {
   if (!supabase) return null;
-  const { data } = await supabase
+  const full = await supabase
+    .from("profiles")
+    .select("id, email, name, role, created_at, approval_status, approved_at, approved_by")
+    .eq("id", userId)
+    .single();
+  if (!full.error && full.data) {
+    const row = full.data as Profile;
+    return {
+      ...row,
+      approval_status: row.approval_status ?? "approved",
+    };
+  }
+
+  // Column missing until the approval migration is applied.
+  const legacy = await supabase
     .from("profiles")
     .select("id, email, name, role, created_at")
     .eq("id", userId)
     .single();
-  return (data as Profile) ?? null;
+  if (!legacy.data) return null;
+  return { ...(legacy.data as Omit<Profile, "approval_status">), approval_status: "approved" };
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -109,9 +129,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!supabase) return;
+    const client = supabase;
     let cancelled = false;
 
-    supabase.auth.getSession().then(async ({ data }) => {
+    client.auth.getSession().then(async ({ data }) => {
       if (cancelled) return;
       applyRecovery("INITIAL_SESSION", Boolean(data.session));
       setSession(data.session);
@@ -119,7 +140,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!cancelled) setLoading(false);
     });
 
-    const { data: sub } = supabase.auth.onAuthStateChange(async (event, next) => {
+    const { data: sub } = client.auth.onAuthStateChange(async (event, next) => {
       if (cancelled) return;
       applyRecovery(event, Boolean(next));
       setSession(next);
@@ -127,8 +148,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
     });
 
+    function refreshProfile() {
+      client.auth.getSession().then(async ({ data }) => {
+        if (cancelled || !data.session) return;
+        setProfile(await fetchProfile(data.session.user.id));
+      });
+    }
+    if (typeof window !== "undefined") window.addEventListener("focus", refreshProfile);
+
     return () => {
       cancelled = true;
+      if (typeof window !== "undefined") window.removeEventListener("focus", refreshProfile);
       sub.subscription.unsubscribe();
     };
   }, [applyRecovery]);
@@ -162,6 +192,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clearPasswordRecovery]);
 
   const role = profile?.role ?? null;
+  const permissions = authPermissions(profile);
 
   return (
     <AuthContext.Provider
@@ -170,8 +201,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         profile,
         role,
         loading,
-        canEdit: role === "admin" || role === "editor",
-        isAdmin: role === "admin",
+        canEdit: permissions.canEdit,
+        isAdmin: permissions.isAdmin,
+        approvalStatus: permissions.approvalStatus,
+        isApproved: permissions.isApproved,
         passwordRecovery,
         clearPasswordRecovery,
         signIn,

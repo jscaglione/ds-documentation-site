@@ -137,12 +137,26 @@ export async function saveDocState(state: DocState): Promise<void> {
 
 export async function listProfiles(): Promise<Profile[]> {
   if (!supabase) return [];
-  const { data, error } = await supabase
+  const full = await supabase
+    .from("profiles")
+    .select("id, email, name, role, created_at, approval_status, approved_at, approved_by")
+    .order("created_at", { ascending: true });
+  if (!full.error) {
+    return ((full.data ?? []) as Profile[]).map(row => ({
+      ...row,
+      approval_status: row.approval_status ?? "approved",
+    }));
+  }
+
+  const legacy = await supabase
     .from("profiles")
     .select("id, email, name, role, created_at")
     .order("created_at", { ascending: true });
-  if (error) throw new Error(error.message);
-  return (data ?? []) as Profile[];
+  if (legacy.error) throw new Error(legacy.error.message);
+  return ((legacy.data ?? []) as Omit<Profile, "approval_status">[]).map(row => ({
+    ...row,
+    approval_status: "approved" as const,
+  }));
 }
 
 export async function updateProfile(
@@ -164,6 +178,21 @@ export function inviteUser(input: { email: string; name: string; role: UserRole 
 
 export function deleteUser(id: string) {
   return invoke<{ ok: true }>("admin-users", { action: "delete", id });
+}
+
+export function approveUser(input: { id: string; role?: UserRole }) {
+  return invoke<{ ok: true; id: string; role: UserRole; approval_status: "approved" }>("admin-users", {
+    action: "approve",
+    id: input.id,
+    role: input.role ?? "viewer",
+  });
+}
+
+export function rejectUser(id: string) {
+  return invoke<{ ok: true; id: string; approval_status: "rejected" }>("admin-users", {
+    action: "reject",
+    id,
+  });
 }
 
 // ─── Service credentials ─────────────────────────────────────────────────────

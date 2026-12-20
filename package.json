@@ -1,7 +1,7 @@
 {
   "name": "ds-documentation-site",
   "private": true,
-  "version": "2.19.4-beta.0",
+  "version": "2.20.0-beta.0",
   "license": "MIT",
   "type": "module",
   "scripts": {

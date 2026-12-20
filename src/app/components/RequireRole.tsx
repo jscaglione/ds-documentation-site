@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { Navigate, useLocation, Link } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
 import { isSupabaseConfigured } from "../lib/supabase";
+import { roleGateDecision } from "../lib/accountApproval";
 import { Loader2, ShieldAlert } from "lucide-react";
 
 /**
@@ -15,10 +16,20 @@ export function RequireRole({
   allow: ("admin" | "editor" | "viewer")[];
   children: ReactNode;
 }) {
-  const { session, role, loading } = useAuth();
+  const { session, role, loading, approvalStatus, isApproved, signOut } = useAuth();
   const location = useLocation();
 
-  if (!isSupabaseConfigured) {
+  const gate = roleGateDecision({
+    configured: isSupabaseConfigured,
+    loading,
+    signedIn: Boolean(session),
+    isApproved,
+    approvalStatus,
+    role,
+    allow,
+  });
+
+  if (gate === "unconfigured") {
     return (
       <Notice
         title="Supabase is not configured"
@@ -27,7 +38,7 @@ export function RequireRole({
     );
   }
 
-  if (loading) {
+  if (gate === "loading") {
     return (
       <div className="flex items-center justify-center" style={{ minHeight: "60vh" }}>
         <Loader2 size={18} className="animate-spin" style={{ color: "var(--muted-foreground)" }} />
@@ -35,12 +46,27 @@ export function RequireRole({
     );
   }
 
-  if (!session) {
+  if (gate === "signin") {
     const next = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/login?next=${next}`} replace />;
   }
 
-  if (!role || !allow.includes(role)) {
+  if (gate === "pending" || gate === "rejected") {
+    const pending = gate === "pending";
+    return (
+      <Notice
+        title={pending ? "Pending admin approval" : "Account access not approved"}
+        body={
+          pending
+            ? "Your account is waiting for an administrator to approve it before this area is available."
+            : "An administrator did not approve this account, so this area stays unavailable."
+        }
+        onSignOut={() => void signOut()}
+      />
+    );
+  }
+
+  if (gate === "forbidden") {
     return (
       <Notice
         title="You don't have access to this page"
@@ -52,7 +78,15 @@ export function RequireRole({
   return <>{children}</>;
 }
 
-function Notice({ title, body }: { title: string; body: string }) {
+function Notice({
+  title,
+  body,
+  onSignOut,
+}: {
+  title: string;
+  body: string;
+  onSignOut?: () => void;
+}) {
   return (
     <div className="flex flex-col items-center justify-center gap-3 px-6" style={{ minHeight: "60vh" }}>
       <ShieldAlert size={22} style={{ color: "var(--muted-foreground)" }} />
@@ -68,6 +102,24 @@ function Notice({ title, body }: { title: string; body: string }) {
       >
         ← Back to the docs
       </Link>
+      {onSignOut && (
+        <button
+          type="button"
+          onClick={onSignOut}
+          style={{
+            fontFamily: "var(--font-sans)",
+            fontSize: "0.8125rem",
+            color: "var(--foreground)",
+            background: "var(--card)",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius)",
+            padding: "6px 12px",
+            cursor: "pointer",
+          }}
+        >
+          Sign out
+        </button>
+      )}
     </div>
   );
 }

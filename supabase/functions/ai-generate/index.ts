@@ -8,7 +8,8 @@ import {
   type GenerateDocRequest,
 } from "../_shared/aiGenerate.ts";
 import { AI_SETTING_KEYS, parseAiAssistSettings, primaryModel } from "../_shared/aiSettings.ts";
-import { adminClient, canEdit, corsHeaders, fail, getCaller, getSecret, json } from "../_shared/util.ts";
+import { privilegedAccess } from "../_shared/accountApproval.ts";
+import { adminClient, corsHeaders, fail, getCaller, getSecret, json } from "../_shared/util.ts";
 
 interface Body extends GenerateDocRequest {
   action?: string;
@@ -31,8 +32,11 @@ Deno.serve(async req => {
   if (req.method !== "POST") return fail(req, "Use POST", 405);
 
   const caller = await getCaller(req);
-  if (!caller) return fail(req, "Sign in to generate documentation.", 401);
-  if (!canEdit(caller)) return fail(req, "Editor access required", 403);
+  const access = privilegedAccess(caller, "edit");
+  if (!access.ok) {
+    if (access.status === 401) return fail(req, "Sign in to generate documentation.", 401);
+    return fail(req, access.message, access.status);
+  }
 
   let body: Body;
   try {

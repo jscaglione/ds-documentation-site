@@ -59,6 +59,7 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
   : null;
 
 export type UserRole = "admin" | "editor" | "viewer";
+export type ApprovalStatus = "pending" | "approved" | "rejected";
 
 export interface Profile {
   id: string;
@@ -66,4 +67,7 @@ export interface Profile {
   name: string;
   role: UserRole;
   created_at: string;
+  approval_status: ApprovalStatus;
+  approved_at?: string | null;
+  approved_by?: string | null;
 }

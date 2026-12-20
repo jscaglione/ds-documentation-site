@@ -66,7 +66,7 @@ export function LoginPage() {
       } else if (mode === "signup") {
         const { needsConfirmation } = await signUp(email, password, name);
         if (needsConfirmation) {
-          setNotice("Check your inbox for a confirmation link, then sign in.");
+          setNotice("Check your inbox for a confirmation link, then sign in. An administrator still needs to approve the account.");
           setMode("signin");
         } else {
           navigate(next, { replace: true });
@@ -96,7 +96,7 @@ export function LoginPage() {
     <AuthShell>
       <AuthTitle
         title={title}
-        subtitle={mode === "set-password" ? "This finishes your invitation." : "Editing and administration require an account."}
+        subtitle={mode === "set-password" ? "This finishes your invitation." : "Editing and administration require an approved account."}
       />
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
