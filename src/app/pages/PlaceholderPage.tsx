@@ -2,6 +2,10 @@ import { Link, useLocation } from "react-router";
 import { StorybookEmbedSection } from "../components/StorybookEmbedSection";
 import { EditableText } from "../components/EditableText";
 import { useEditMode } from "../contexts/EditModeContext";
+import { useSegment } from "../contexts/SegmentContext";
+import { useRegisterAiAssistPage } from "../hooks/useRegisterAiAssistPage";
+import { AI_SECTION_LABELS } from "../lib/aiAssist";
+import { useMemo } from "react";
 import { isComponentDocsPath } from "../lib/storybook";
 import {
   PLACEHOLDER_BODY_FALLBACK,
@@ -45,8 +49,35 @@ const descriptionStyle = {
 
 export function PlaceholderPage({ title, description }: PlaceholderPageProps) {
   const { pathname } = useLocation();
-  const { isEditing, getContent } = useEditMode();
+  const { isEditing, getContent, setContent } = useEditMode();
+  const { activeSegment } = useSegment();
   const keys = placeholderEditKeys(pathname);
+  const assistPage = useMemo(() => ({
+    pageTitle: getContent(keys.title, title),
+    designSystem: activeSegment?.label,
+    section: "Documentation",
+    targets: [
+      {
+        id: "overview" as const,
+        label: AI_SECTION_LABELS.overview,
+        read: () => getContent(keys.description, description),
+        write: (value: string) => setContent(keys.description, value),
+      },
+      {
+        id: "usageGuidelines" as const,
+        label: AI_SECTION_LABELS.usageGuidelines,
+        read: () => getContent(keys.body, PLACEHOLDER_BODY_FALLBACK),
+        write: (value: string) => setContent(keys.body, value),
+      },
+      {
+        id: "accessibilityNotes" as const,
+        label: AI_SECTION_LABELS.accessibilityNotes,
+        read: () => getContent(`${keys.pageId}-ai-accessibility`, ""),
+        write: (value: string) => setContent(`${keys.pageId}-ai-accessibility`, value),
+      },
+    ],
+  }), [activeSegment?.label, description, getContent, keys.body, keys.description, keys.pageId, keys.title, setContent, title]);
+  useRegisterAiAssistPage(assistPage);
   const resolvedTitle = getContent(keys.title, title);
   const descriptionValue = getContent(keys.description, description);
   const sectionTitle = getContent(keys.bodyTitle, PLACEHOLDER_SECTION_TITLE);
@@ -128,6 +159,39 @@ export function PlaceholderPage({ title, description }: PlaceholderPageProps) {
             }}
           >
             {PLACEHOLDER_BODY_FALLBACK}
+          </EditableText>
+        </section>
+      )}
+
+      {(isEditing || getContent(`${keys.pageId}-ai-accessibility`, "").trim()) && (
+        <section className="mb-12">
+          <h2
+            id={`${keys.pageId}-accessibility`}
+            style={{
+              fontFamily: "var(--font-sans)",
+              fontSize: "1.25rem",
+              fontWeight: 600,
+              letterSpacing: "-0.015em",
+              color: "var(--foreground)",
+              margin: "0 0 0.75rem",
+              scrollMarginTop: "80px",
+            }}
+          >
+            Accessibility notes
+          </h2>
+          <EditableText
+            id={`${keys.pageId}-ai-accessibility`}
+            as="p"
+            style={{
+              fontFamily: "var(--font-sans)",
+              fontSize: "0.9375rem",
+              color: "var(--foreground)",
+              lineHeight: 1.7,
+              margin: 0,
+              maxWidth: "68ch",
+            }}
+          >
+            {isEditing ? "Add accessibility notes…" : ""}
           </EditableText>
         </section>
       )}

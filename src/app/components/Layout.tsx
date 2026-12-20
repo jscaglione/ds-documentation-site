@@ -5,6 +5,8 @@ import { Sidebar } from "./Sidebar";
 import { TableOfContents } from "./TableOfContents";
 import { SegmentNav } from "./SegmentNav";
 import { EditModeToolbar } from "./EditModeToolbar";
+import { AiAssistLauncher } from "./AiAssistPanel";
+import { AiAssistProvider } from "../contexts/AiAssistContext";
 import { SegmentProvider, useSegment } from "../contexts/SegmentContext";
 import { EditModeProvider, useEditMode } from "../contexts/EditModeContext";
 import { FigmaEmbedSection } from "./FigmaEmbedSection";
@@ -93,7 +95,10 @@ function LayoutInner() {
         }}
       >
         <main className="max-w-3xl mx-auto px-4 py-8 md:px-6 md:py-10 min-w-0">
-          <BreadcrumbNav />
+          <div className="flex items-center justify-between gap-3 mb-4">
+            <BreadcrumbNav />
+            <AiAssistLauncher />
+          </div>
 
           {/* Page content */}
           <div id="doc-content" className="min-w-0 max-w-full">
@@ -137,7 +142,9 @@ export function Layout() {
   return (
     <EditModeProvider>
       <SegmentProvider>
-        <LayoutInner />
+        <AiAssistProvider>
+          <LayoutInner />
+        </AiAssistProvider>
       </SegmentProvider>
     </EditModeProvider>
   );

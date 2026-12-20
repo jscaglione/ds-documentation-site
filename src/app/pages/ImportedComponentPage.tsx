@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
 import { useEditMode } from "../contexts/EditModeContext";
+import { useSegment } from "../contexts/SegmentContext";
+import { useRegisterAiAssistPage } from "../hooks/useRegisterAiAssistPage";
+import { AI_SECTION_LABELS } from "../lib/aiAssist";
 import { ResyncPanel, SyncBadge } from "../components/ResyncPanel";
 import { ImportedComponentArticle, type ImportedProseSaveStatus } from "../components/ImportedComponentArticle";
 import {
@@ -32,6 +35,7 @@ export function ImportedComponentPage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const { canEdit } = useAuth();
   const { isEditing } = useEditMode();
+  const { activeSegment } = useSegment();
   const editable = canEditImportedProse(isEditing, canEdit);
   const navigate = useNavigate();
   const [load, setLoad] = useState<DocComponentLoad | null>(null);
@@ -47,6 +51,60 @@ export function ImportedComponentPage() {
 
   const proseRef = useRef(prose);
   const savedRef = useRef(prose);
+  const assistPage = useMemo(() => {
+    if (load?.state !== "ready") return null;
+    return {
+      pageTitle: prose.displayName || load.component.displayName,
+      designSystem: activeSegment?.label,
+      section: "Imported component",
+      figma: {
+        nodeName: load.component.name,
+        nodeDescription: prose.description,
+      },
+      targets: [
+        {
+          id: "overview" as const,
+          label: AI_SECTION_LABELS.overview,
+          read: () => proseRef.current.description,
+          write: (value: string) => {
+            const next = { ...proseRef.current, description: value };
+            proseRef.current = next;
+            setProse(next);
+            setResetKey(key => key + 1);
+            rememberImportedProse(load.component.slug, next);
+            void saveDocComponentProse(load.component.id, next);
+          },
+        },
+        {
+          id: "usageGuidelines" as const,
+          label: AI_SECTION_LABELS.usageGuidelines,
+          read: () => proseRef.current.body,
+          write: (value: string) => {
+            const next = { ...proseRef.current, body: value };
+            proseRef.current = next;
+            setProse(next);
+            setResetKey(key => key + 1);
+            rememberImportedProse(load.component.slug, next);
+            void saveDocComponentProse(load.component.id, next);
+          },
+        },
+        {
+          id: "accessibilityNotes" as const,
+          label: AI_SECTION_LABELS.accessibilityNotes,
+          read: () => proseRef.current.body,
+          write: (value: string) => {
+            const next = { ...proseRef.current, body: value };
+            proseRef.current = next;
+            setProse(next);
+            setResetKey(key => key + 1);
+            rememberImportedProse(load.component.slug, next);
+            void saveDocComponentProse(load.component.id, next);
+          },
+        },
+      ],
+    };
+  }, [activeSegment?.label, load, prose.displayName, prose.description]);
+  useRegisterAiAssistPage(assistPage);
   const queueRef = useRef<Promise<void>>(Promise.resolve());
   const saveGeneration = useRef(0);
   const slugRef = useRef(slug);
