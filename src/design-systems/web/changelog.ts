@@ -2,7 +2,7 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
-    version: "2.19.2",
+    version: "2.19.3",
     date: "Dec 20, 2026",
     tag: "patch",
     summary: "TypeScript checking and GitHub Actions CI now run on every change to main.",
@@ -12,6 +12,27 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
         items: [
           "The documentation app, tests, and Vite config are typechecked with tsc --noEmit. npm run typecheck reports type errors that the Vite build previously ignored.",
           "GitHub Actions runs on pushes to main and on pull requests targeting main. The workflow installs dependencies, typechecks, runs tests, builds the site, and confirms dist/storybook/index.json is valid JSON.",
+        ],
+      },
+    ],
+  },
+  {
+    version: "2.19.2",
+    date: "Dec 20, 2026",
+    tag: "patch",
+    summary: "Package metadata now names this documentation site, and unused Figma Make scaffold code is gone.",
+    changes: [
+      {
+        type: "changed",
+        items: [
+          "The npm package is named ds-documentation-site and uses a pre-release version while the project is still in its primary build phase.",
+        ],
+      },
+      {
+        type: "removed",
+        items: [
+          "Unused Figma Make shadcn/ui scaffold files under src/app/components/ui are gone. Documentation pages already use their own components, and tests and Storybook never imported those files.",
+          "Unused Make-scaffold packages were removed, including Material UI, Emotion, Recharts, react-dnd, react-slick, Radix UI, and related helpers that nothing in the app, tests, or Storybook imported.",
         ],
       },
     ],
