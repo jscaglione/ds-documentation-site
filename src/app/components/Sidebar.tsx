@@ -10,7 +10,7 @@ import { navLabelId, navSectionId } from "../lib/docEdits";
 import { planAfterHidingNavItem, planAfterRemovingDraft } from "../lib/navDeletion";
 import { SEGMENTS } from "./segment-data";
 import { SearchField } from "./ComponentSearch";
-import { NavLayout, usePrefersReducedMotion } from "../hooks/useNavLayout";
+import { NavLayout, readNavLayout, usePrefersReducedMotion } from "../hooks/useNavLayout";
 import { useOverlayDialog } from "../hooks/useOverlayDialog";
 
 /**
@@ -178,20 +178,23 @@ export function Sidebar({
   const asideRef = useRef<HTMLElement>(null);
   const railRef = useRef<HTMLElement>(null);
   const reduceMotion = usePrefersReducedMotion();
-  const dialogActive = isOpen && layout !== "full";
+  // Phone CSS can hide a stale desktop/rail sidebar even if `layout` has not
+  // caught up yet. Treat an open panel on a narrow viewport as a dialog.
+  const phoneViewport = typeof window !== "undefined" && readNavLayout() === "drawer";
+  const dialogActive = isOpen && (layout !== "full" || phoneViewport);
 
   useOverlayDialog({
     active: dialogActive,
     containerRef: asideRef,
     returnFocusRef,
     onClose,
-    alsoFocusRef: layout === "drawer" ? menuButtonRef : undefined,
+    alsoFocusRef: layout === "drawer" || phoneViewport ? menuButtonRef : undefined,
   });
 
   useLayoutEffect(() => {
     const aside = asideRef.current;
     if (aside) {
-      const hide = layout === "drawer" && !isOpen;
+      const hide = (layout === "drawer" || phoneViewport) && !isOpen;
       if (hide) aside.setAttribute("inert", "");
       else aside.removeAttribute("inert");
     }
@@ -200,7 +203,7 @@ export function Sidebar({
       if (layout === "rail" && isOpen) rail.setAttribute("inert", "");
       else rail.removeAttribute("inert");
     }
-  }, [layout, isOpen]);
+  }, [layout, isOpen, phoneViewport]);
   const {
     isEditing, setIsEditing, getContent, setContent,
     hiddenNavItems, hideNavItem,
@@ -256,12 +259,12 @@ export function Sidebar({
 
   const accentColor = activeSegment.color;
 
-  const showPanel = layout !== "rail" || isOpen;
+  const showPanel = layout !== "rail" || isOpen || phoneViewport;
   const asideClass = layout === "full"
-    ? "fixed bottom-0 left-0 z-40 w-60 overflow-hidden flex flex-col transition-transform duration-200 md:translate-x-0"
+    ? "docs-sidebar fixed bottom-0 left-0 z-40 w-60 overflow-hidden flex flex-col transition-transform duration-200 md:translate-x-0"
     : layout === "rail"
-      ? "fixed bottom-0 left-0 z-40 w-60 overflow-hidden flex flex-col"
-      : "fixed bottom-0 left-0 z-40 w-[min(18.5rem,calc(100vw-3rem))] overflow-hidden flex flex-col";
+      ? "docs-sidebar fixed bottom-0 left-0 z-40 w-60 overflow-hidden flex flex-col"
+      : "docs-sidebar fixed bottom-0 left-0 z-40 w-[min(18.5rem,calc(100vw-3rem))] overflow-hidden flex flex-col";
 
   return (
     <>
@@ -277,7 +280,7 @@ export function Sidebar({
         <nav
           ref={railRef}
           aria-label="Sections"
-          className="fixed bottom-0 left-0 z-40 flex w-14 flex-col items-center gap-1 overflow-y-auto py-2"
+          className="docs-nav-rail fixed bottom-0 left-0 z-40 flex w-14 flex-col items-center gap-1 overflow-y-auto py-2"
           style={{
             top: "96px",
             background: isEditing
@@ -329,21 +332,22 @@ export function Sidebar({
       {showPanel && (
       <aside
         ref={asideRef}
-        id={layout === "full" ? undefined : "docs-nav"}
+        id={layout === "full" && !phoneViewport ? undefined : "docs-nav"}
         role={dialogActive ? "dialog" : undefined}
         aria-modal={dialogActive ? true : undefined}
-        aria-label={layout === "full" ? undefined : "Documentation"}
-        aria-hidden={layout === "drawer" && !isOpen ? true : undefined}
-        tabIndex={layout === "full" ? undefined : -1}
+        aria-label={layout === "full" && !phoneViewport ? undefined : "Documentation"}
+        aria-hidden={(layout === "drawer" || phoneViewport) && !isOpen ? true : undefined}
+        tabIndex={layout === "full" && !phoneViewport ? undefined : -1}
+        data-open={isOpen ? "true" : "false"}
         className={asideClass}
         style={{
-          top: layout === "drawer" ? "56px" : "96px",
+          top: layout === "drawer" || phoneViewport ? "56px" : "96px",
           background: isEditing
             ? `color-mix(in srgb, #F59E0B 2.5%, var(--sidebar))`
             : "var(--sidebar)",
           borderRight: "1px solid var(--sidebar-border)",
           boxShadow: layout === "rail" ? "0 8px 28px rgba(14,15,22,0.12)" : undefined,
-          transform: layout === "drawer"
+          transform: layout === "drawer" || phoneViewport
             ? (isOpen ? "translateX(0)" : "translateX(-100%)")
             : undefined,
           transition: layout === "full" || reduceMotion
