@@ -5,8 +5,11 @@ import { EMPTY_DOC_STATE } from "./api";
 import {
   WORKSPACE_NAME_KEY,
   WORKSPACE_SETUP_COMPLETE_KEY,
+  WORKSPACE_COMPONENT_SCAFFOLD_KEY,
   WORKSPACE_TEMPLATE_KEY,
   WORKSPACE_THEME_KEY,
+  STARTER_COMPONENT_LABELS,
+  STARTER_COMPONENT_PATHS,
   defaultSetupForm,
   finishSetup,
   hiddenNavForTemplate,
@@ -175,6 +178,60 @@ describe("workspace seeding", () => {
       "Spacing",
     ]);
     expect(preview.find(section => section.title === "Components")?.items).toEqual([]);
+    expect(next.edits[WORKSPACE_COMPONENT_SCAFFOLD_KEY]).toBe("0");
+  });
+
+  it("keeps the common component scaffold off unless starter opts in", () => {
+    const off = seedWorkspace({
+      template: "starter",
+      name: "Northstar",
+      theme: "system",
+      includeComponentScaffold: false,
+      current: emptyState(),
+      systems: DESIGN_SYSTEMS,
+    });
+    expect(off.edits[WORKSPACE_COMPONENT_SCAFFOLD_KEY]).toBe("0");
+    for (const path of STARTER_COMPONENT_PATHS) {
+      expect(off.hiddenNav).toContain(`web:${path}`);
+    }
+    expect(off.hiddenNav).toContain("web:/components/avatar");
+    expect(navPreviewForTemplate("starter", DESIGN_SYSTEMS, false)
+      .find(section => section.title === "Components")?.items).toEqual([]);
+
+    const on = seedWorkspace({
+      template: "starter",
+      name: "Northstar",
+      theme: "system",
+      includeComponentScaffold: true,
+      current: emptyState(),
+      systems: DESIGN_SYSTEMS,
+    });
+    expect(on.edits[WORKSPACE_COMPONENT_SCAFFOLD_KEY]).toBe("1");
+    for (const path of STARTER_COMPONENT_PATHS) {
+      expect(on.hiddenNav).not.toContain(`web:${path}`);
+    }
+    expect(on.hiddenNav).toContain("web:/components/avatar");
+    expect(on.hiddenNav).toContain("web:/components/dropdown");
+    expect(on.hiddenNav).toContain("web:/foundations/icons");
+    expect(navPreviewForTemplate("starter", DESIGN_SYSTEMS, true)
+      .find(section => section.title === "Components")?.items.map(item => item.label)).toEqual([
+      ...STARTER_COMPONENT_LABELS,
+    ]);
+  });
+
+  it("never enables component pages for blank slate", () => {
+    const next = seedWorkspace({
+      template: "blank",
+      name: "Acme UI",
+      theme: "light",
+      includeComponentScaffold: true,
+      current: emptyState(),
+      systems: DESIGN_SYSTEMS,
+    });
+    expect(next.edits[WORKSPACE_COMPONENT_SCAFFOLD_KEY]).toBe("0");
+    expect(next.hiddenNav).toContain("web:/components/button");
+    expect(navPreviewForTemplate("blank", DESIGN_SYSTEMS, true)
+      .flatMap(section => section.items.map(item => item.path))).toEqual(["/"]);
   });
 });
 
@@ -186,18 +243,20 @@ describe("wizard flow", () => {
     expect(form.step).toBe(2);
     expect(form.template).toBe("blank");
 
-    form = { ...form, name: "Acme UI", theme: "light", openFigmaImport: true };
+    form = { ...form, name: "Acme UI", theme: "light", openFigmaImport: true, includeComponentScaffold: true };
     form = wizardNext(form);
     expect(form.step).toBe(3);
     expect(form.name).toBe("Acme UI");
     expect(form.theme).toBe("light");
     expect(form.openFigmaImport).toBe(true);
+    expect(form.includeComponentScaffold).toBe(true);
 
     form = wizardBack(form);
     expect(form.step).toBe(2);
     expect(form.template).toBe("blank");
     expect(form.name).toBe("Acme UI");
     expect(form.openFigmaImport).toBe(true);
+    expect(form.includeComponentScaffold).toBe(true);
 
     form = wizardBack(form);
     expect(form.step).toBe(1);

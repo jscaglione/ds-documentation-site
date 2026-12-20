@@ -8,12 +8,14 @@ export const WORKSPACE_SETUP_COMPLETE_KEY = "workspace-setup-complete";
 export const WORKSPACE_NAME_KEY = "workspace-name";
 export const WORKSPACE_THEME_KEY = "workspace-default-theme";
 export const WORKSPACE_TEMPLATE_KEY = "workspace-template";
+export const WORKSPACE_COMPONENT_SCAFFOLD_KEY = "workspace-component-scaffold";
 
 export const WORKSPACE_SETUP_KEYS = new Set([
   WORKSPACE_SETUP_COMPLETE_KEY,
   WORKSPACE_NAME_KEY,
   WORKSPACE_THEME_KEY,
   WORKSPACE_TEMPLATE_KEY,
+  WORKSPACE_COMPONENT_SCAFFOLD_KEY,
 ]);
 
 export const DEFAULT_WORKSPACE_NAME = "Design System";
@@ -50,6 +52,7 @@ export interface SetupFormState {
   name: string;
   theme: ThemeChoice;
   openFigmaImport: boolean;
+  includeComponentScaffold: boolean;
   nameError: string | null;
 }
 
@@ -75,6 +78,47 @@ const STARTER_WEB_PATHS = new Set([
   "/changelog",
 ]);
 
+/**
+ * Core Web component pages already registered in the design-system pack.
+ * There is no built-in Alert route, so the scaffold uses the closest existing set.
+ */
+export const STARTER_COMPONENT_PATHS = [
+  "/components/badge",
+  "/components/button",
+  "/components/card",
+  "/components/checkbox",
+  "/components/dialog",
+  "/components/input",
+  "/components/select",
+  "/components/tabs",
+  "/components/toggle",
+  "/components/tooltip",
+] as const;
+
+export const STARTER_COMPONENT_LABELS = [
+  "Badge",
+  "Button",
+  "Card",
+  "Checkbox",
+  "Dialog",
+  "Input",
+  "Select",
+  "Tabs",
+  "Toggle",
+  "Tooltip",
+] as const;
+
+export function starterComponentSummary(): string {
+  return STARTER_COMPONENT_LABELS.join(", ");
+}
+
+export function componentScaffoldEnabled(
+  template: SetupTemplate,
+  includeComponentScaffold: boolean | undefined,
+): boolean {
+  return template === "starter" && includeComponentScaffold === true;
+}
+
 export function defaultSetupForm(): SetupFormState {
   return {
     step: 1,
@@ -82,6 +126,7 @@ export function defaultSetupForm(): SetupFormState {
     name: DEFAULT_WORKSPACE_NAME,
     theme: "system",
     openFigmaImport: false,
+    includeComponentScaffold: false,
     nameError: null,
   };
 }
@@ -165,15 +210,23 @@ function webSystem(systems: NavSystem[]): NavSystem | undefined {
   return systems.find(system => system.id === "web") ?? systems[0];
 }
 
-function keepPathsForTemplate(template: SetupTemplate): Set<string> {
+function keepPathsForTemplate(template: SetupTemplate, includeComponentScaffold = false): Set<string> {
   if (template === "blank") return new Set(["/"]);
-  return STARTER_WEB_PATHS;
+  const keep = new Set(STARTER_WEB_PATHS);
+  if (componentScaffoldEnabled(template, includeComponentScaffold)) {
+    for (const path of STARTER_COMPONENT_PATHS) keep.add(path);
+  }
+  return keep;
 }
 
-export function hiddenNavForTemplate(template: SetupTemplate, systems: NavSystem[]): string[] {
+export function hiddenNavForTemplate(
+  template: SetupTemplate,
+  systems: NavSystem[],
+  includeComponentScaffold = false,
+): string[] {
   const web = webSystem(systems);
   if (!web) return [];
-  const keep = keepPathsForTemplate(template);
+  const keep = keepPathsForTemplate(template, includeComponentScaffold);
   const hidden: string[] = [];
   for (const section of web.nav) {
     for (const item of section.items) {
@@ -183,10 +236,14 @@ export function hiddenNavForTemplate(template: SetupTemplate, systems: NavSystem
   return hidden;
 }
 
-export function navPreviewForTemplate(template: SetupTemplate, systems: NavSystem[]): SetupNavSection[] {
+export function navPreviewForTemplate(
+  template: SetupTemplate,
+  systems: NavSystem[],
+  includeComponentScaffold = false,
+): SetupNavSection[] {
   const web = webSystem(systems);
   if (!web) return [];
-  const keep = keepPathsForTemplate(template);
+  const keep = keepPathsForTemplate(template, includeComponentScaffold);
   return web.nav.map(section => ({
     title: section.title,
     items: section.items
@@ -199,13 +256,15 @@ export function seedWorkspace(input: {
   template: SetupTemplate;
   name: string;
   theme: ThemeChoice;
+  includeComponentScaffold?: boolean;
   current: WorkspaceDocState;
   systems: NavSystem[];
 }): WorkspaceDocState {
   const name = input.name.trim() || DEFAULT_WORKSPACE_NAME;
   const theme = parseThemeChoice(input.theme);
+  const includeComponents = componentScaffoldEnabled(input.template, input.includeComponentScaffold);
   const otherHidden = (input.current.hiddenNav ?? []).filter(key => !key.startsWith("web:"));
-  const hiddenNav = [...otherHidden, ...hiddenNavForTemplate(input.template, input.systems)];
+  const hiddenNav = [...otherHidden, ...hiddenNavForTemplate(input.template, input.systems, includeComponents)];
 
   return {
     edits: {
@@ -214,6 +273,7 @@ export function seedWorkspace(input: {
       [WORKSPACE_NAME_KEY]: name,
       [WORKSPACE_THEME_KEY]: theme,
       [WORKSPACE_TEMPLATE_KEY]: input.template,
+      [WORKSPACE_COMPONENT_SCAFFOLD_KEY]: includeComponents ? "1" : "0",
     },
     hiddenToc: [...(input.current.hiddenToc ?? [])],
     hiddenNav,
@@ -235,6 +295,7 @@ export function finishSetup(input: {
       template: input.form.template,
       name: input.form.name,
       theme: input.form.theme,
+      includeComponentScaffold: input.form.includeComponentScaffold,
       current: input.current,
       systems: input.systems,
     }),

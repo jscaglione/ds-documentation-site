@@ -13,12 +13,13 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
           "After an admin signs in, an empty workspace opens a setup wizard. The wizard asks for a blank slate or a starter scaffold, a design system name, a default theme, and whether to open Figma Import at the end. Finish writes those choices into the existing documentation store and opens Overview.",
           "A workspace that already has edits, added pages, hidden pages, or imported components is left alone. Editors, viewers, and signed-out readers never see the automatic wizard.",
           "Settings includes a Workspace setup card so an admin can run the wizard again. Re-running on a populated workspace shows a warning before the Web navigation outline is replaced.",
+          "Starter scaffold can optionally add common component pages: Badge, Button, Card, Checkbox, Dialog, Input, Select, Tabs, Toggle, and Tooltip. The option starts off, stays unavailable for a blank slate, and the review step lists whichever choice was made.",
         ],
       },
       {
         type: "fixed",
         items: [
-          "Search lists only pages that are still in the sidebar. After the starter scaffold or blank slate is applied, pages left out of that outline — including Icons and the sample components — no longer appear in search. The same filter applies to any page removed from the sidebar, and the result list updates as soon as setup finishes.",
+          "Search lists only pages that are still in the sidebar. After the starter scaffold or blank slate is applied, pages left out of that outline — including Icons and any sample components that were not opted in — no longer appear in search. The same filter applies to any page removed from the sidebar, and the result list updates as soon as setup finishes.",
         ],
       },
     ],

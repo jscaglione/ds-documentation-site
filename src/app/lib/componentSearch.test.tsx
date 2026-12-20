@@ -180,6 +180,30 @@ describe("search index", () => {
     expect(searchRecords(index, "Installation")[0]?.path).toBe("/getting-started/installation");
   });
 
+  it("indexes starter common components when the optional scaffold is on", () => {
+    const seeded = seedWorkspace({
+      template: "starter",
+      name: "Acme UI",
+      theme: "system",
+      includeComponentScaffold: true,
+      current: EMPTY_DOC_STATE,
+      systems: DESIGN_SYSTEMS,
+    });
+    const index = buildSearchIndex({
+      segments: SEGMENTS,
+      read: readFrom(seeded.edits),
+      addedNavItems: seeded.addedNav,
+      hiddenNavItems: seeded.hiddenNav,
+    });
+    expect(searchRecords(index, "Button").some(hit => hit.path === "/components/button")).toBe(true);
+    expect(searchRecords(index, "Input").some(hit => hit.path === "/components/input")).toBe(true);
+    expect(searchRecords(index, "Tooltip").some(hit => hit.path === "/components/tooltip")).toBe(true);
+    expect(searchRecords(index, "Avatar").some(hit => hit.path === "/components/avatar")).toBe(false);
+    expect(searchRecords(index, "Slider").some(hit => hit.path === "/components/slider")).toBe(false);
+    expect(searchRecords(index, "Icons").some(hit => hit.path === "/foundations/icons")).toBe(false);
+    expect(searchRecords(index, "Colors")[0]?.path).toBe("/foundations/colors");
+  });
+
   it("excludes blank-slate hidden pages while keeping Overview searchable", () => {
     const seeded = seedWorkspace({
       template: "blank",

@@ -33,7 +33,14 @@ describe("SetupWizardDialog", () => {
     expect(html).toContain("Blank slate");
     expect(html).toContain("Starter scaffold");
     expect(html).toContain("Choose a starting template");
+    expect(html).toContain("Include common components");
+    expect(html).toContain("Badge, Button, Card, Checkbox, Dialog, Input, Select, Tabs, Toggle, Tooltip");
     expect(html).toContain("Next");
+  });
+
+  it("hides the component scaffold option for blank slate", () => {
+    const html = render({ initialForm: { template: "blank" } });
+    expect(html).not.toContain("Include common components");
   });
 
   it("shows workspace details on step 2", () => {
@@ -59,5 +66,23 @@ describe("SetupWizardDialog", () => {
     expect(html).toContain("Navigation preview");
     expect(html).toContain("Colors");
     expect(html).toContain("Empty — add pages or import from Figma");
+    expect(html).toContain("Not included");
+  });
+
+  it("shows included components in the step 3 summary and navigation preview", () => {
+    const html = render({
+      initialForm: {
+        step: 3,
+        template: "starter",
+        name: "Acme UI",
+        includeComponentScaffold: true,
+      },
+    });
+    expect(html).toContain("Common components");
+    expect(html).toContain("Badge, Button, Card, Checkbox, Dialog, Input, Select, Tabs, Toggle, Tooltip");
+    expect(html).toContain("Button");
+    expect(html).toContain("Tooltip");
+    expect(html).not.toContain("Empty — add pages or import from Figma");
+    expect(html).not.toContain("Avatar");
   });
 });

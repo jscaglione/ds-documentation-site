@@ -6,6 +6,7 @@ import {
   DEFAULT_WORKSPACE_NAME,
   defaultSetupForm,
   navPreviewForTemplate,
+  starterComponentSummary,
   wizardBack,
   wizardNext,
   type NavSystem,
@@ -68,7 +69,8 @@ export function SetupWizardDialog({
 
   if (!open) return null;
 
-  const preview = navPreviewForTemplate(form.template, systems);
+  const includeComponents = form.template === "starter" && form.includeComponentScaffold;
+  const preview = navPreviewForTemplate(form.template, systems, includeComponents);
   const canFinish = !busy;
 
   function patch(update: Partial<SetupFormState>) {
@@ -192,7 +194,7 @@ export function SetupWizardDialog({
                 title="Blank slate"
                 description="A minimal Overview page and an empty nav tree, ready for Figma import or pages you add yourself."
                 icon={<LayoutTemplate size={18} />}
-                onSelect={() => patch({ template: "blank" })}
+                onSelect={() => patch({ template: "blank", includeComponentScaffold: false })}
               />
               <TemplateCard
                 selected={form.template === "starter"}
@@ -201,6 +203,22 @@ export function SetupWizardDialog({
                 icon={<Layers size={18} />}
                 onSelect={() => patch({ template: "starter" })}
               />
+              {form.template === "starter" && (
+                <label className="flex items-start gap-3" style={{ cursor: "pointer", padding: "4px 2px 0", minHeight: 44 }}>
+                  <input
+                    type="checkbox"
+                    checked={form.includeComponentScaffold}
+                    onChange={event => patch({ includeComponentScaffold: event.target.checked })}
+                    style={{ marginTop: 3 }}
+                  />
+                  <span>
+                    <span style={{ ...labelStyle, display: "block" }}>Include common components</span>
+                    <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--muted-foreground)", lineHeight: 1.5 }}>
+                      Off by default. Adds editable pages for {starterComponentSummary()}. Other sample components stay out of the sidebar.
+                    </span>
+                  </span>
+                </label>
+              )}
             </div>
           )}
 
@@ -284,6 +302,12 @@ export function SetupWizardDialog({
                 </WarningBanner>
               )}
               <SummaryRow label="Template" value={form.template === "blank" ? "Blank slate" : "Starter scaffold"} />
+              {form.template === "starter" && (
+                <SummaryRow
+                  label="Common components"
+                  value={includeComponents ? starterComponentSummary() : "Not included"}
+                />
+              )}
               <SummaryRow label="Design system name" value={form.name.trim() || DEFAULT_WORKSPACE_NAME} />
               <SummaryRow label="Default theme" value={form.theme === "system" ? "System" : form.theme === "dark" ? "Dark" : "Light"} />
               <SummaryRow label="After finishing" value={form.openFigmaImport ? "Open Overview, then Figma Import" : "Open Overview"} />
