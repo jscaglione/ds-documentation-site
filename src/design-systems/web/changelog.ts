@@ -19,6 +19,27 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
     ],
   },
   {
+    version: "2.19.2",
+    date: "Dec 20, 2026",
+    tag: "patch",
+    summary: "Package metadata now names this documentation site, and unused Figma Make scaffold code is gone.",
+    changes: [
+      {
+        type: "changed",
+        items: [
+          "The npm package is named ds-documentation-site and uses a pre-release version while the project is still in its primary build phase.",
+        ],
+      },
+      {
+        type: "removed",
+        items: [
+          "Unused Figma Make shadcn/ui scaffold files under src/app/components/ui are gone. Documentation pages already use their own components, and tests and Storybook never imported those files.",
+          "Unused Make-scaffold packages were removed, including Material UI, Emotion, Recharts, react-dnd, react-slick, Radix UI, and related helpers that nothing in the app, tests, or Storybook imported.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.19.1",
     date: "Dec 20, 2026",
     tag: "patch",
