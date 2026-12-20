@@ -2,6 +2,21 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.19.1",
+    date: "Dec 20, 2026",
+    tag: "patch",
+    summary: "The phone sidebar stays closed until the menu button opens it.",
+    changes: [
+      {
+        type: "fixed",
+        items: [
+          "On a phone-sized screen the documentation sidebar stays off-canvas on first load, so it no longer covers the page. The menu button opens the drawer, and the close button, backdrop, Escape key, and a navigation link all close it again.",
+          "Sidebar layout now follows the same viewport width as the page styles, including after rotate and resize. If those readings disagree, the narrower layout wins so a tablet rail or desktop sidebar cannot sit on top of a phone page.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.19.0",
     date: "Dec 20, 2026",
     tag: "minor",

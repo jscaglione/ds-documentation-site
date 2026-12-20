@@ -445,3 +445,28 @@
   text-transform: capitalize;
   color: var(--muted-foreground);
 }
+
+/* Phone navigation is a drawer. Keep the closed panel off-canvas even if
+   JS layout detection still thinks the viewport is a tablet or desktop. */
+@media (max-width: 767px) {
+  .docs-nav-rail {
+    display: none !important;
+  }
+
+  aside.docs-sidebar {
+    top: 56px !important;
+    width: min(18.5rem, calc(100vw - 3rem)) !important;
+  }
+
+  aside.docs-sidebar:not([data-open="true"]) {
+    transform: translateX(-100%) !important;
+    visibility: hidden;
+    pointer-events: none;
+  }
+
+  aside.docs-sidebar[data-open="true"] {
+    transform: translateX(0) !important;
+    visibility: visible;
+    pointer-events: auto;
+  }
+}
