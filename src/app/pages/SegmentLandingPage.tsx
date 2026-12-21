@@ -91,8 +91,8 @@ export function SegmentLandingPage() {
           }}
         >
           {nav.length === 0
-            ? `${activeSegment.description}.`
-            : `${activeSegment.description}. Browse foundations, components, and the changelog for this design system.`}
+            ? activeSegment.description.replace(/\.?$/, ".")
+            : `${activeSegment.description.replace(/\.$/, "")}. Browse foundations, components, and the changelog for this design system.`}
         </EditableText>
       </div>
 
