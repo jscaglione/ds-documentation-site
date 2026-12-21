@@ -7,6 +7,11 @@ import { useEditMode } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { EditableText } from "./EditableText";
 import { navLabelId, navSectionId } from "../lib/docEdits";
+import {
+  mergeNavWithAddedGroups,
+  planAddPage,
+  sectionHasVisiblePages,
+} from "../lib/addedNavGroups";
 import { planAfterHidingNavItem, planAfterRemovingDraft } from "../lib/navDeletion";
 import { useMainNavigation } from "../contexts/MainNavigationContext";
 import { SearchField } from "./ComponentSearch";
@@ -211,7 +216,15 @@ export function Sidebar({
     isEditing, setIsEditing, getContent, setContent,
     hiddenNavItems, hideNavItem,
     addedNavItems, addNavItem, removeAddedNavItem,
+    addedNavGroups, addNavGroup,
   } = useEditMode();
+  const effectiveNav = mergeNavWithAddedGroups(activeSegment.nav, activeSegment.id, addedNavGroups ?? []);
+  const hasVisiblePages = sectionHasVisiblePages({
+    segmentId: activeSegment.id,
+    nav: effectiveNav,
+    hiddenNavItems,
+    addedNavItems,
+  });
   const { session, canEdit, isAdmin, signOut } = useAuth();
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   // edit id of the item currently being renamed (double-click to rename)
@@ -222,9 +235,9 @@ export function Sidebar({
   useEffect(() => {
     if (layout !== "rail" || !isOpen || !expandSection) return;
     const next: Record<string, boolean> = {};
-    for (const section of activeSegment.nav) next[section.title] = section.title !== expandSection;
+    for (const section of effectiveNav) next[section.title] = section.title !== expandSection;
     setCollapsed(next);
-  }, [layout, isOpen, expandSection, activeSegment]);
+  }, [layout, isOpen, expandSection, activeSegment, effectiveNav]);
 
   function toggleSection(title: string) {
     setCollapsed(prev => ({ ...prev, [title]: !prev[title] }));
@@ -305,7 +318,7 @@ export function Sidebar({
           >
             <Menu size={18} />
           </button>
-          {activeSegment.nav.map(section => {
+          {effectiveNav.map(section => {
             const sectionEditId = navSectionId(activeSegment.id, section.title);
             const label = getContent(sectionEditId, section.title);
             const visibleItems = section.items.filter(
@@ -496,7 +509,86 @@ export function Sidebar({
         </div>
 
         <nav className="flex-1 min-h-0 overflow-y-auto py-4 px-2">
-          {activeSegment.nav.map((section) => {
+          {isEditing && !hasVisiblePages && (
+            <div
+              className="mx-1 mb-3 px-2.5 py-3"
+              style={{
+                border: "1px dashed var(--border)",
+                borderRadius: "var(--radius)",
+                background: "var(--card)",
+              }}
+            >
+              <p
+                style={{
+                  fontFamily: "var(--font-sans)",
+                  fontSize: "0.75rem",
+                  color: "var(--muted-foreground)",
+                  margin: "0 0 10px",
+                  lineHeight: 1.5,
+                }}
+              >
+                This section has no pages yet.
+              </p>
+              <div className="flex flex-col gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const plan = planAddPage({
+                      segmentId: activeSegment.id,
+                      nav: activeSegment.nav,
+                      groups: addedNavGroups ?? [],
+                    });
+                    if (plan.createdGroup) {
+                      addNavGroup(activeSegment.id, plan.sectionTitle, effectiveNav.map(section => section.title));
+                    }
+                    const newId = addNavItem(activeSegment.id, plan.sectionTitle);
+                    setRenamingEditId(`nav-label-added-${newId}`);
+                    navigate(`/drafts/${newId}`);
+                  }}
+                  className="flex items-center gap-1.5 h-8 w-full"
+                  style={{
+                    paddingLeft: "8px",
+                    background: `color-mix(in srgb, ${accentColor} 8%, transparent)`,
+                    border: "none",
+                    cursor: "pointer",
+                    borderRadius: "var(--radius)",
+                    fontFamily: "var(--font-sans)",
+                    fontSize: "0.75rem",
+                    fontWeight: 600,
+                    color: accentColor,
+                  }}
+                >
+                  + Add page
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const title = addNavGroup(
+                      activeSegment.id,
+                      "New group",
+                      effectiveNav.map(section => section.title),
+                    );
+                    setRenamingEditId(navSectionId(activeSegment.id, title));
+                  }}
+                  className="flex items-center gap-1.5 h-8 w-full"
+                  style={{
+                    paddingLeft: "8px",
+                    background: "none",
+                    border: "1px solid var(--border)",
+                    cursor: "pointer",
+                    borderRadius: "var(--radius)",
+                    fontFamily: "var(--font-sans)",
+                    fontSize: "0.75rem",
+                    color: "var(--foreground)",
+                  }}
+                >
+                  + Add group
+                </button>
+              </div>
+            </div>
+          )}
+
+          {effectiveNav.map((section) => {
             const isOpen = !collapsed[section.title];
             const sectionKey = `${activeSegment.id}:${section.title}`;
             const sectionEditId = navSectionId(activeSegment.id, section.title);
@@ -832,6 +924,33 @@ export function Sidebar({
               </div>
             );
           })}
+
+          {isEditing && hasVisiblePages && (
+            <button
+              type="button"
+              onClick={() => {
+                const title = addNavGroup(
+                  activeSegment.id,
+                  "New group",
+                  effectiveNav.map(section => section.title),
+                );
+                setRenamingEditId(navSectionId(activeSegment.id, title));
+              }}
+              className="flex items-center gap-1.5 h-8 w-full mt-2"
+              style={{
+                paddingLeft: "10px",
+                background: "none",
+                border: "none",
+                cursor: "pointer",
+                borderRadius: "var(--radius)",
+                fontFamily: "var(--font-sans)",
+                fontSize: "0.75rem",
+                color: "var(--muted-foreground)",
+              }}
+            >
+              + Add group
+            </button>
+          )}
         </nav>
 
         {/* Footer */}

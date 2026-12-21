@@ -14,6 +14,7 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
           "Admins can add a section from a Blank, Web, Mobile, Marketing, Data & Analytics, or Internal Tools scaffold. The URL slug is generated from the label and can be edited before save.",
           "Existing sections can be renamed, reordered, shown, hidden, or deleted. Deleting asks for confirmation and reports how many child pages the section contains. The last remaining visible section cannot be hidden or deleted.",
           "Custom sections and their scaffolded pages render with the docs chrome: segment switcher, sidebar, breadcrumbs, previous and next links, table of contents, edit mode, and Component Search.",
+          "In Edit Mode, a Blank or otherwise empty section shows Add page and Add group so editors can create the first nav group and pages. Those groups persist in doc_state and the empty-state actions return if every page is later removed.",
         ],
       },
       {

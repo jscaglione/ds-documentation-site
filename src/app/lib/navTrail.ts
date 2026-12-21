@@ -150,16 +150,35 @@ export function pageNeighbors(
   pathname: string,
   nav: NavSection[],
   read: LabelReader,
+  addedNavItems: AddedNavRef[] = [],
+  segmentId?: string,
 ): PageNeighbors {
-  const allItems = nav.flatMap(section => section.items);
+  const allItems = nav.flatMap(section => {
+    const items = section.items.map(item => ({
+      label: item.label,
+      path: item.path,
+      editId: navLabelId(item.path),
+    }));
+    const sectionKey = segmentId ? `${segmentId}:${section.title}` : "";
+    for (const added of addedNavItems) {
+      if (sectionKey && added.sectionKey !== sectionKey) continue;
+      if (!sectionKey && !added.sectionKey.endsWith(`:${section.title}`)) continue;
+      items.push({
+        label: DRAFT_TITLE_FALLBACK,
+        path: `/drafts/${added.id}`,
+        editId: draftEditKeys(added.id).title,
+      });
+    }
+    return items;
+  });
   const currentIdx = allItems.findIndex(item => pathMatches(item.path, pathname));
-  const toCrumb = (item: { label: string; path: string }): TrailCrumb => ({
-    label: read(navLabelId(item.path), item.label),
+  const toCrumb = (item: { label: string; path: string; editId: string }): TrailCrumb => ({
+    label: read(item.editId, item.label),
     path: item.path,
   });
   return {
     prev: currentIdx > 0 ? toCrumb(allItems[currentIdx - 1]) : null,
-    // findIndex is -1 for a draft or imported page, which is not a neighbor of the first item.
+    // findIndex is -1 for an imported page, which is not a neighbor of the first item.
     next: currentIdx >= 0 && currentIdx < allItems.length - 1 ? toCrumb(allItems[currentIdx + 1]) : null,
   };
 }
