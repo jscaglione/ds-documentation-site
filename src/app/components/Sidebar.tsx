@@ -216,7 +216,7 @@ export function Sidebar({
     isEditing, setIsEditing, getContent, setContent,
     hiddenNavItems, hideNavItem,
     addedNavItems, addNavItem, removeAddedNavItem,
-    addedNavGroups, addNavGroup,
+    addedNavGroups, addNavGroup, removeNavGroup,
   } = useEditMode();
   const effectiveNav = mergeNavWithAddedGroups(activeSegment.nav, activeSegment.id, addedNavGroups ?? []);
   const hasVisiblePages = sectionHasVisiblePages({
@@ -600,6 +600,10 @@ export function Sidebar({
             const sectionAddedItems = addedNavItems.filter(
               item => item.sectionKey === sectionKey
             );
+            const addedGroup = (addedNavGroups ?? []).some(
+              group => group.segmentId === activeSegment.id && group.title === section.title,
+            );
+            if (!isEditing && visibleItems.length === 0 && sectionAddedItems.length === 0) return null;
             const active = isSectionActive(visibleItems);
 
             return (
@@ -640,15 +644,23 @@ export function Sidebar({
                       {getContent(sectionEditId, section.title)}
                     </span>
                   )}
-                  <ChevronDown
-                    size={12}
-                    style={{
-                      color: "var(--muted-foreground)",
-                      transform: isOpen ? "rotate(0deg)" : "rotate(-90deg)",
-                      transition: "transform 0.15s ease",
-                      flexShrink: 0,
-                    }}
-                  />
+                  <span className="flex items-center gap-1">
+                    {isEditing && addedGroup && visibleItems.length === 0 && sectionAddedItems.length === 0 && (
+                      <DeleteButton
+                        onClick={() => removeNavGroup?.(activeSegment.id, section.title)}
+                        title="Remove this group"
+                      />
+                    )}
+                    <ChevronDown
+                      size={12}
+                      style={{
+                        color: "var(--muted-foreground)",
+                        transform: isOpen ? "rotate(0deg)" : "rotate(-90deg)",
+                        transition: "transform 0.15s ease",
+                        flexShrink: 0,
+                      }}
+                    />
+                  </span>
                 </button>
 
                 {isOpen && (
@@ -889,6 +901,7 @@ export function Sidebar({
                             const newId = addNavItem(activeSegment.id, section.title);
                             // Immediately open rename for the new item
                             setRenamingEditId(`nav-label-added-${newId}`);
+                            navigate(`/drafts/${newId}`);
                           }}
                           className="flex items-center gap-1.5 h-7 w-full transition-colors duration-100"
                           style={{

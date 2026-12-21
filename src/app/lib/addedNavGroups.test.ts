@@ -23,6 +23,8 @@ import {
   parseAddedNavGroups,
   planAddGroup,
   planAddPage,
+  pruneEmptyAddedGroups,
+  removeAddedNavGroup,
   sectionHasVisiblePages,
   serializeAddedNavGroups,
 } from "./addedNavGroups";
@@ -207,6 +209,19 @@ describe("added nav groups", () => {
       hiddenNavItems: ["web:/components/button"],
       addedNavItems: [{ id: "draft-1", sectionKey: "web:Components" }],
     })).toBe(true);
+  });
+
+  it("drops an added group after its last page is removed", () => {
+    const groups = [
+      { segmentId: "custom-sandbox", title: "Pages" },
+      { segmentId: "custom-sandbox", title: "Guides" },
+    ];
+    expect(pruneEmptyAddedGroups(groups, [{ id: "draft-1", sectionKey: "custom-sandbox:Guides" }])).toEqual([
+      { segmentId: "custom-sandbox", title: "Guides" },
+    ]);
+    expect(removeAddedNavGroup(groups, "custom-sandbox", "Pages")).toEqual([
+      { segmentId: "custom-sandbox", title: "Guides" },
+    ]);
   });
 });
 

@@ -131,6 +131,23 @@ export function planAddPage(input: {
   };
 }
 
+export function removeAddedNavGroup(
+  groups: AddedNavGroup[],
+  segmentId: string,
+  title: string,
+): AddedNavGroup[] {
+  return groups.filter(group => !(group.segmentId === segmentId && group.title === title));
+}
+
+export function pruneEmptyAddedGroups(
+  groups: AddedNavGroup[],
+  addedNavItems: AddedNavRef[],
+): AddedNavGroup[] {
+  return groups.filter(group =>
+    addedNavItems.some(item => item.sectionKey === `${group.segmentId}:${group.title}`),
+  );
+}
+
 export function planAddGroup(input: {
   segmentId: string;
   nav: NavSection[];

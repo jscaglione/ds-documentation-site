@@ -6,6 +6,7 @@ import {
   ADDED_NAV_GROUPS_KEY,
   addedNavGroupsFromEdits,
   planAddGroup,
+  removeAddedNavGroup,
   serializeAddedNavGroups,
   type AddedNavGroup,
 } from "../lib/addedNavGroups";
@@ -103,6 +104,7 @@ interface EditModeContextValue {
   removeAddedNavItem: (id: string) => void;
   addedNavGroups: AddedNavGroup[];
   addNavGroup: (segmentId: string, title?: string, existingTitles?: string[]) => string;
+  removeNavGroup: (segmentId: string, title: string) => void;
   // Figma embeds
   figmaBlocks: FigmaBlock[];
   addFigmaBlock: (pageId: string, url: string) => string;
@@ -142,6 +144,7 @@ export const EditModeContext = createContext<EditModeContextValue>({
   removeAddedNavItem: () => {},
   addedNavGroups: [],
   addNavGroup: () => "",
+  removeNavGroup: () => {},
   figmaBlocks: [],
   addFigmaBlock: () => "",
   removeFigmaBlock: () => {},
@@ -273,8 +276,34 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
     return id;
   }, []);
 
+  const removeNavGroup = useCallback((segmentId: string, title: string) => {
+    setEdits(prev => ({
+      ...prev,
+      [ADDED_NAV_GROUPS_KEY]: serializeAddedNavGroups(
+        removeAddedNavGroup(addedNavGroupsFromEdits(prev), segmentId, title),
+      ),
+    }));
+  }, []);
+
   const removeAddedNavItem = useCallback((id: string) => {
-    setAddedNavItems(prev => prev.filter(item => item.id !== id));
+    setAddedNavItems(prev => {
+      const removed = prev.find(item => item.id === id);
+      const nextItems = prev.filter(item => item.id !== id);
+      if (removed && !nextItems.some(item => item.sectionKey === removed.sectionKey)) {
+        const split = removed.sectionKey.indexOf(":");
+        const segmentId = split > 0 ? removed.sectionKey.slice(0, split) : "";
+        const title = split > 0 ? removed.sectionKey.slice(split + 1) : "";
+        if (segmentId && title) {
+          setEdits(edits => ({
+            ...edits,
+            [ADDED_NAV_GROUPS_KEY]: serializeAddedNavGroups(
+              removeAddedNavGroup(addedNavGroupsFromEdits(edits), segmentId, title),
+            ),
+          }));
+        }
+      }
+      return nextItems;
+    });
     setEdits(prev => {
       const next = { ...prev };
       const keys = draftEditKeys(id);
@@ -443,7 +472,7 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
         hiddenTocIds, hideTocItem, restoreAllTocItems,
         hiddenNavItems, hideNavItem,
         addedNavItems, addNavItem, removeAddedNavItem,
-        addedNavGroups, addNavGroup,
+        addedNavGroups, addNavGroup, removeNavGroup,
         figmaBlocks, addFigmaBlock, removeFigmaBlock, updateFigmaBlockHeight, updateFigmaBlock,
         storybookBlocks, addStorybookBlock, removeStorybookBlock, updateStorybookBlockHeight,
         getDocState, replaceDocState,
