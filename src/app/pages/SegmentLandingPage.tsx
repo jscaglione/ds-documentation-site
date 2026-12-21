@@ -90,11 +90,14 @@ export function SegmentLandingPage() {
             maxWidth: "52ch",
           }}
         >
-          {`${activeSegment.description}. Browse foundations, components, and the changelog for this design system.`}
+          {nav.length === 0
+            ? `${activeSegment.description}.`
+            : `${activeSegment.description}. Browse foundations, components, and the changelog for this design system.`}
         </EditableText>
       </div>
 
       {/* Quick links */}
+      {quickLinks.length > 0 && (
       <div className="mb-10">
         <h2
           style={{
@@ -172,8 +175,10 @@ export function SegmentLandingPage() {
           ))}
         </div>
       </div>
+      )}
 
       {/* Sections overview */}
+      {nav.length > 0 && (
       <div>
         <h2
           style={{
@@ -255,6 +260,7 @@ export function SegmentLandingPage() {
           ))}
         </div>
       </div>
+      )}
     </div>
   );
 }
