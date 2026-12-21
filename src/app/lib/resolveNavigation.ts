@@ -11,6 +11,7 @@ import { PlaceholderPage } from "../pages/PlaceholderPage";
 import { SegmentLandingPage } from "../pages/SegmentLandingPage";
 import {
   defaultMainNavigation,
+  resolvedSectionDescription,
   type MainNavigationConfig,
   type MainNavigationSection,
 } from "./mainNavigation";
@@ -71,6 +72,7 @@ function remapBuiltinSystem(section: MainNavigationSection): DesignSystem {
   return {
     ...original,
     label: section.label,
+    description: resolvedSectionDescription(section),
     basePath: toBase,
     defaultPath,
     nav,
@@ -86,7 +88,7 @@ export function seedCustomSystem(section: MainNavigationSection): DesignSystem {
     return {
       id: section.id,
       label: section.label,
-      description: template.description,
+      description: resolvedSectionDescription(section),
       color: template.color,
       basePath,
       overview: { Page: template.overview.Page ?? SegmentLandingPage },
@@ -107,7 +109,7 @@ export function seedCustomSystem(section: MainNavigationSection): DesignSystem {
   const built = createDesignSystem({
     id: section.id,
     label: section.label,
-    description: template.description,
+    description: resolvedSectionDescription(section),
     color: template.color,
     basePath,
     overview: template.overview,

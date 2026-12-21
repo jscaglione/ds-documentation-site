@@ -14,18 +14,22 @@ import {
   canHideOrDeleteSection,
   childItemCount,
   deleteNavigationSection,
+  descriptionAfterTemplateChange,
   displayNavPrefix,
   formatNavSlug,
   isMutationError,
   moveNavigationSection,
   renameNavigationSection,
+  resolvedSectionDescription,
+  SECTION_DESCRIPTION_MAX_LENGTH,
   setNavigationSectionVisible,
   uniqueNavSlug,
   validateNavSlug,
+  validateSectionDescription,
   type MainNavigationConfig,
   type MainNavigationSection,
 } from "../lib/mainNavigation";
-import { NAV_TEMPLATES, type NavTemplateId } from "../lib/navTemplates";
+import { NAV_TEMPLATES, navTemplateById, type NavTemplateId } from "../lib/navTemplates";
 import { resolveDesignSystem } from "../lib/resolveNavigation";
 import { isSupabaseConfigured } from "../lib/supabase";
 
@@ -70,6 +74,33 @@ function newSectionId(): string {
   return `custom-${Date.now().toString(36)}`;
 }
 
+function DescriptionField({
+  value,
+  onChange,
+  id,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  id: string;
+}) {
+  return (
+    <label className="md:col-span-2">
+      <span style={{ ...labelStyle, display: "flex", justifyContent: "space-between", gap: "12px" }}>
+        <span>Description</span>
+        <span style={{ fontWeight: 500 }}>{value.length} / {SECTION_DESCRIPTION_MAX_LENGTH}</span>
+      </span>
+      <input
+        id={id}
+        value={value}
+        maxLength={SECTION_DESCRIPTION_MAX_LENGTH}
+        onChange={event => onChange(event.target.value.slice(0, SECTION_DESCRIPTION_MAX_LENGTH))}
+        style={fieldStyle}
+        autoComplete="off"
+      />
+    </label>
+  );
+}
+
 export function NavigationAdminTab() {
   const { config, saveConfig, saving, error, loaded } = useMainNavigation();
   const [localError, setLocalError] = useState<string | null>(null);
@@ -78,9 +109,12 @@ export function NavigationAdminTab() {
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [templateId, setTemplateId] = useState<NavTemplateId>("blank");
+  const [description, setDescription] = useState(navTemplateById("blank").description);
+  const [descriptionTouched, setDescriptionTouched] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editLabel, setEditLabel] = useState("");
   const [editSlug, setEditSlug] = useState("");
+  const [editDescription, setEditDescription] = useState("");
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -118,6 +152,8 @@ export function NavigationAdminTab() {
     setSlug("");
     setSlugTouched(false);
     setTemplateId("blank");
+    setDescription(navTemplateById("blank").description);
+    setDescriptionTouched(false);
     setLocalError(null);
   }
 
@@ -132,11 +168,17 @@ export function NavigationAdminTab() {
       setLocalError(slugError);
       return;
     }
+    const descriptionError = validateSectionDescription(description);
+    if (descriptionError) {
+      setLocalError(descriptionError);
+      return;
+    }
     const next = addNavigationSection(config, {
       id: newSectionId(),
       label,
       slug: nextSlug,
       templateId,
+      description,
     });
     if (isMutationError(next)) {
       setLocalError(next.error);
@@ -150,11 +192,21 @@ export function NavigationAdminTab() {
     setEditingId(section.id);
     setEditLabel(section.label);
     setEditSlug(section.slug);
+    setEditDescription(resolvedSectionDescription(section));
     setLocalError(null);
   }
 
   async function submitEdit(section: MainNavigationSection) {
-    const next = renameNavigationSection(config, section.id, { label: editLabel, slug: editSlug });
+    const descriptionError = validateSectionDescription(editDescription);
+    if (descriptionError) {
+      setLocalError(descriptionError);
+      return;
+    }
+    const next = renameNavigationSection(config, section.id, {
+      label: editLabel,
+      slug: editSlug,
+      description: editDescription,
+    });
     if (isMutationError(next)) {
       setLocalError(next.error);
       return;
@@ -292,7 +344,11 @@ export function NavigationAdminTab() {
               <span style={labelStyle}>Starter scaffold</span>
               <select
                 value={templateId}
-                onChange={event => setTemplateId(event.target.value as NavTemplateId)}
+                onChange={event => {
+                  const next = event.target.value as NavTemplateId;
+                  setTemplateId(next);
+                  setDescription(current => descriptionAfterTemplateChange(current, descriptionTouched, next));
+                }}
                 style={fieldStyle}
               >
                 {NAV_TEMPLATES.map(template => (
@@ -302,6 +358,14 @@ export function NavigationAdminTab() {
                 ))}
               </select>
             </label>
+            <DescriptionField
+              id="new-section-description"
+              value={description}
+              onChange={value => {
+                setDescriptionTouched(true);
+                setDescription(value);
+              }}
+            />
           </div>
           <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--muted-foreground)", margin: "12px 0 16px" }}>
             {NAV_TEMPLATES.find(template => template.id === templateId)?.description}
@@ -413,6 +477,9 @@ export function NavigationAdminTab() {
                     <div style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--muted-foreground)" }}>
                       {section.builtin ? "Built-in" : "Custom"}
                     </div>
+                    <div style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--muted-foreground)", marginTop: "2px" }}>
+                      {resolvedSectionDescription(section)}
+                    </div>
                   </div>
                 )}
               </div>
@@ -451,6 +518,15 @@ export function NavigationAdminTab() {
                   {section.visible ? "Visible" : "Hidden"}
                 </span>
               </div>
+              {editing && (
+                <div className="md:col-span-5">
+                  <DescriptionField
+                    id={`edit-section-description-${section.id}`}
+                    value={editDescription}
+                    onChange={setEditDescription}
+                  />
+                </div>
+              )}
               <div className="flex items-center gap-1.5 flex-wrap">
                 {editing ? (
                   <>

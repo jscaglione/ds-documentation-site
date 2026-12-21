@@ -16,6 +16,7 @@ import {
   addNavigationSection,
   canHideOrDeleteSection,
   defaultMainNavigation,
+  descriptionAfterTemplateChange,
   deleteNavigationSection,
   formatNavSlug,
   isMutationError,
@@ -23,12 +24,16 @@ import {
   parseMainNavigation,
   renameNavigationSection,
   resolveMainNavigation,
+  resolvedSectionDescription,
+  SECTION_DESCRIPTION_MAX_LENGTH,
   serializeMainNavigation,
+  normalizeSectionDescription,
+  validateSectionDescription,
   setNavigationSectionVisible,
   uniqueNavSlug,
   validateNavSlug,
 } from "./mainNavigation";
-import { NAV_TEMPLATE_IDS, NAV_TEMPLATES } from "./navTemplates";
+import { NAV_TEMPLATE_IDS, NAV_TEMPLATES, navTemplateById } from "./navTemplates";
 import {
   findSystemRoute,
   redirectForMainNavigation,
@@ -90,6 +95,100 @@ describe("main navigation persistence", () => {
       "data",
       "internal",
     ]);
+  });
+
+  it("falls back to built-in and template descriptions and enforces the 80-character limit", () => {
+    expect(SECTION_DESCRIPTION_MAX_LENGTH).toBe(80);
+    expect(resolvedSectionDescription({
+      id: "mobile",
+      label: "Mobile",
+      slug: "mobile",
+      visible: true,
+      builtin: true,
+    })).toBe("React Native components for iOS and Android");
+    expect(resolvedSectionDescription({
+      id: "custom-blank",
+      label: "Sandbox",
+      slug: "sandbox",
+      visible: true,
+      builtin: false,
+      templateId: "blank",
+    })).toBe("Overview landing page only, with an empty sidebar.");
+
+    const long = "A".repeat(90);
+    expect(validateSectionDescription(long)).toMatch(/80/);
+    expect(normalizeSectionDescription(`  ${long}  `)).toHaveLength(80);
+    expect(normalizeSectionDescription("  Native   components  ")).toBe("Native components");
+
+    const renamed = renameNavigationSection(defaultMainNavigation(), "mobile", {
+      label: "Mobile",
+      slug: "mobile",
+      description: "Handheld UI kit",
+    });
+    expect(isMutationError(renamed)).toBe(false);
+    if (isMutationError(renamed)) return;
+    expect(renamed.sections.find(section => section.id === "mobile")?.description).toBe("Handheld UI kit");
+    expect(resolveNavigation(renamed).all.find(system => system.id === "mobile")?.description).toBe("Handheld UI kit");
+
+    const tooLong = renameNavigationSection(defaultMainNavigation(), "web", {
+      label: "Web",
+      slug: "",
+      description: long,
+    });
+    expect(tooLong).toEqual({ error: "Use 80 characters or fewer." });
+
+    const parsed = parseMainNavigation({
+      version: 1,
+      sections: [{
+        id: "mobile",
+        label: "Mobile",
+        slug: "mobile",
+        visible: true,
+        builtin: true,
+        description: `${"B".repeat(90)}`,
+      }, {
+        id: "web",
+        label: "Web",
+        slug: "",
+        visible: true,
+        builtin: true,
+      }],
+    });
+    expect(parsed?.sections.find(section => section.id === "mobile")?.description).toHaveLength(80);
+    expect(resolvedSectionDescription(parsed!.sections.find(section => section.id === "web")!)).toBe(
+      "React component library for web applications",
+    );
+    expect(JSON.parse(serializeMainNavigation(parsed!)).sections[0].description).toHaveLength(80);
+  });
+
+  it("pre-fills each starter scaffold with the exact built-in section description", () => {
+    const builtins = {
+      web: web.description,
+      mobile: mobile.description,
+      marketing: marketing.description,
+      data: data.description,
+      internal: internal.description,
+    } as const;
+    expect(navTemplateById("blank").description).toBe("Overview landing page only, with an empty sidebar.");
+    for (const [id, description] of Object.entries(builtins)) {
+      expect(navTemplateById(id).description).toBe(description);
+      expect(description.length).toBeLessThanOrEqual(SECTION_DESCRIPTION_MAX_LENGTH);
+      const added = addNavigationSection(defaultMainNavigation(), {
+        id: `custom-${id}`,
+        label: id,
+        slug: `kit-${id}`,
+        templateId: id as "web" | "mobile" | "marketing" | "data" | "internal",
+      });
+      expect(isMutationError(added)).toBe(false);
+      if (isMutationError(added)) return;
+      expect(added.sections.find(entry => entry.id === `custom-${id}`)?.description).toBe(description);
+    }
+  });
+
+  it("updates an untouched description when the starter scaffold changes and keeps a manual edit", () => {
+    expect(descriptionAfterTemplateChange(web.description, false, "mobile")).toBe(mobile.description);
+    expect(descriptionAfterTemplateChange(mobile.description, false, "internal")).toBe(internal.description);
+    expect(descriptionAfterTemplateChange("Handheld UI kit", true, "marketing")).toBe("Handheld UI kit");
   });
 
   it("keeps site_settings publicly readable and admin-writable", () => {

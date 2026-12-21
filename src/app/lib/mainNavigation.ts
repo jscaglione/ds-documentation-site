@@ -1,4 +1,4 @@
-import { isNavTemplateId, type NavTemplateId } from "./navTemplates";
+import { isNavTemplateId, navTemplateById, type NavTemplateId } from "./navTemplates";
 
 export const MAIN_NAVIGATION_KEY = "main_navigation";
 export const MAIN_NAVIGATION_VERSION = 1;
@@ -14,6 +14,7 @@ export const RESERVED_NAV_SLUGS = [
 ] as const;
 
 export const KEBAB_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const SECTION_DESCRIPTION_MAX_LENGTH = 80;
 
 export const BUILTIN_SECTION_IDS = ["web", "mobile", "marketing", "data", "internal"] as const;
 export type BuiltinSectionId = (typeof BUILTIN_SECTION_IDS)[number];
@@ -26,6 +27,8 @@ export interface MainNavigationSection {
   visible: boolean;
   builtin: boolean;
   templateId?: NavTemplateId;
+  /** Short switcher/landing blurb. Empty means fall back to the built-in or template default. */
+  description?: string;
 }
 
 export interface MainNavigationConfig {
@@ -42,12 +45,20 @@ export interface SlugValidationInput {
   allowEmpty?: boolean;
 }
 
+const BUILTIN_DESCRIPTIONS: Record<BuiltinSectionId, string> = {
+  web: "React component library for web applications",
+  mobile: "React Native components for iOS and Android",
+  marketing: "Landing page sections and campaign components",
+  data: "Charts, tables, and data visualization",
+  internal: "Admin interfaces, forms, and tooling components",
+};
+
 const BUILTIN_DEFAULTS: MainNavigationSection[] = [
-  { id: "web", label: "Web", slug: "", visible: true, builtin: true },
-  { id: "mobile", label: "Mobile", slug: "mobile", visible: true, builtin: true },
-  { id: "marketing", label: "Marketing", slug: "marketing", visible: true, builtin: true },
-  { id: "data", label: "Data & Analytics", slug: "data", visible: true, builtin: true },
-  { id: "internal", label: "Internal Tools", slug: "internal", visible: true, builtin: true },
+  { id: "web", label: "Web", slug: "", visible: true, builtin: true, description: BUILTIN_DESCRIPTIONS.web },
+  { id: "mobile", label: "Mobile", slug: "mobile", visible: true, builtin: true, description: BUILTIN_DESCRIPTIONS.mobile },
+  { id: "marketing", label: "Marketing", slug: "marketing", visible: true, builtin: true, description: BUILTIN_DESCRIPTIONS.marketing },
+  { id: "data", label: "Data & Analytics", slug: "data", visible: true, builtin: true, description: BUILTIN_DESCRIPTIONS.data },
+  { id: "internal", label: "Internal Tools", slug: "internal", visible: true, builtin: true, description: BUILTIN_DESCRIPTIONS.internal },
 ];
 
 export function defaultMainNavigation(): MainNavigationConfig {
@@ -79,6 +90,40 @@ export function uniqueNavSlug(label: string, sections: Pick<MainNavigationSectio
 
 export function displayNavPrefix(slug: string): string {
   return slug ? `/${slug}` : "/";
+}
+
+export function normalizeSectionDescription(value: string | undefined | null): string {
+  const trimmed = (value ?? "").replace(/\s+/g, " ").trim();
+  return trimmed.slice(0, SECTION_DESCRIPTION_MAX_LENGTH);
+}
+
+export function validateSectionDescription(value: string): string | null {
+  if (value.length > SECTION_DESCRIPTION_MAX_LENGTH) {
+    return `Use ${SECTION_DESCRIPTION_MAX_LENGTH} characters or fewer.`;
+  }
+  return null;
+}
+
+export function defaultSectionDescription(section: Pick<MainNavigationSection, "id" | "builtin" | "templateId">): string {
+  if (section.builtin && (BUILTIN_SECTION_IDS as readonly string[]).includes(section.id)) {
+    return BUILTIN_DESCRIPTIONS[section.id as BuiltinSectionId];
+  }
+  return normalizeSectionDescription(navTemplateById(section.templateId).description);
+}
+
+export function resolvedSectionDescription(section: MainNavigationSection): string {
+  const saved = normalizeSectionDescription(section.description);
+  return saved || defaultSectionDescription(section);
+}
+
+/** Keep a manually edited description when the starter scaffold changes. */
+export function descriptionAfterTemplateChange(
+  current: string,
+  touched: boolean,
+  templateId: NavTemplateId,
+): string {
+  if (touched) return current;
+  return normalizeSectionDescription(navTemplateById(templateId).description);
 }
 
 export function validateNavSlug(input: SlugValidationInput): string | null {
@@ -123,6 +168,9 @@ function parseSection(value: unknown): MainNavigationSection | null {
   if (validateNavSlug({ slug, sections: [], allowEmpty })) return null;
   const templateId = isNavTemplateId(value.templateId) ? value.templateId : undefined;
   if (!builtin && !templateId) return null;
+  const description = typeof value.description === "string"
+    ? normalizeSectionDescription(value.description)
+    : undefined;
   return {
     id,
     label,
@@ -130,6 +178,7 @@ function parseSection(value: unknown): MainNavigationSection | null {
     visible: value.visible !== false,
     builtin,
     ...(templateId ? { templateId } : {}),
+    ...(description ? { description } : {}),
   };
 }
 
@@ -179,6 +228,7 @@ export function serializeMainNavigation(config: MainNavigationConfig): string {
       visible: section.visible,
       builtin: section.builtin,
       ...(section.templateId ? { templateId: section.templateId } : {}),
+      description: resolvedSectionDescription(section),
     })),
   });
 }
@@ -196,15 +246,19 @@ function cloneConfig(config: MainNavigationConfig): MainNavigationConfig {
 
 export function addNavigationSection(
   config: MainNavigationConfig,
-  input: { id: string; label: string; slug: string; templateId: NavTemplateId },
+  input: { id: string; label: string; slug: string; templateId: NavTemplateId; description?: string },
 ): MainNavigationConfig | { error: string } {
   const label = input.label.trim();
   if (!label) return { error: "Enter a section label." };
   const slugError = validateNavSlug({ slug: input.slug, sections: config.sections });
   if (slugError) return { error: slugError };
+  const descriptionError = validateSectionDescription(input.description ?? "");
+  if (descriptionError) return { error: descriptionError };
   if (config.sections.some(section => section.id === input.id)) {
     return { error: "That section already exists." };
   }
+  const description = normalizeSectionDescription(input.description)
+    || defaultSectionDescription({ id: input.id, builtin: false, templateId: input.templateId });
   const next = cloneConfig(config);
   next.sections.push({
     id: input.id,
@@ -213,6 +267,7 @@ export function addNavigationSection(
     visible: true,
     builtin: false,
     templateId: input.templateId,
+    description,
   });
   return next;
 }
@@ -220,7 +275,7 @@ export function addNavigationSection(
 export function renameNavigationSection(
   config: MainNavigationConfig,
   id: string,
-  input: { label: string; slug: string },
+  input: { label: string; slug: string; description?: string },
 ): MainNavigationConfig | { error: string } {
   const current = config.sections.find(section => section.id === id);
   if (!current) return { error: "That section was not found." };
@@ -233,9 +288,12 @@ export function renameNavigationSection(
     allowEmpty: current.builtin && current.id === "web",
   });
   if (slugError) return { error: slugError };
+  const descriptionError = validateSectionDescription(input.description ?? "");
+  if (descriptionError) return { error: descriptionError };
+  const description = normalizeSectionDescription(input.description) || defaultSectionDescription(current);
   const next = cloneConfig(config);
   next.sections = next.sections.map(section =>
-    section.id === id ? { ...section, label, slug: input.slug.trim() } : section,
+    section.id === id ? { ...section, label, slug: input.slug.trim(), description } : section,
   );
   return next;
 }
