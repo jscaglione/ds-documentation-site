@@ -90,9 +90,9 @@ export function SegmentLandingPage() {
             maxWidth: "52ch",
           }}
         >
-          {nav.length === 0
-            ? activeSegment.description.replace(/\.?$/, ".")
-            : `${activeSegment.description.replace(/\.$/, "")}. Browse foundations, components, and the changelog for this design system.`}
+          {nav.some(section => ["Foundations", "Components", "Resources"].includes(section.title))
+            ? `${activeSegment.description.replace(/\.$/, "")}. Browse foundations, components, and the changelog for this design system.`
+            : activeSegment.description.replace(/\.?$/, ".")}
         </EditableText>
       </div>
 
