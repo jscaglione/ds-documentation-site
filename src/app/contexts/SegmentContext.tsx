@@ -1,6 +1,11 @@
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, useState, useEffect, useSyncExternalStore, ReactNode } from "react";
 import { useLocation } from "react-router";
-import { DESIGN_SYSTEMS, matchDesignSystem } from "../../design-systems/catalog";
+import {
+  DESIGN_SYSTEMS,
+  getDesignSystemsRevision,
+  matchDesignSystem,
+  subscribeDesignSystems,
+} from "../../design-systems/catalog";
 import type { Segment } from "../components/segment-data";
 import { isSidebarDraftPath, segmentForNavigation } from "../lib/navTrail";
 
@@ -16,6 +21,11 @@ const SegmentContext = createContext<SegmentContextValue>({
 
 export function SegmentProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
+  const catalogRevision = useSyncExternalStore(
+    subscribeDesignSystems,
+    getDesignSystemsRevision,
+    getDesignSystemsRevision,
+  );
   const fromUrl = matchDesignSystem(pathname);
 
   const [activeSegment, setActiveSegmentState] = useState<Segment>(() => {
@@ -28,7 +38,7 @@ export function SegmentProvider({ children }: { children: ReactNode }) {
     if (isSidebarDraftPath(pathname)) return;
     if (next.id !== activeSegment.id) setActiveSegmentState(next);
     localStorage.setItem("ds-active-segment", next.id);
-  }, [pathname, fromUrl, activeSegment]);
+  }, [pathname, fromUrl, activeSegment, catalogRevision]);
 
   function setActiveSegment(segment: Segment) {
     setActiveSegmentState(segment);

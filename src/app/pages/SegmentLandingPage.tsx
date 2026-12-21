@@ -2,17 +2,28 @@ import { useSegment } from "../contexts/SegmentContext";
 import { useEditMode } from "../contexts/EditModeContext";
 import { EditableText } from "../components/EditableText";
 import { fieldEditKey, navLabelId, navSectionId } from "../lib/docEdits";
+import { addedNavGroupsFromEdits, mergeNavWithAddedGroups } from "../lib/addedNavGroups";
 import { Link } from "react-router";
 
 export function SegmentLandingPage() {
   const { activeSegment } = useSegment();
-  const { isEditing, getContent } = useEditMode();
+  const { isEditing, getContent, addedNavItems } = useEditMode();
   const color = activeSegment.color;
   const pageId = `segment-${activeSegment.id}`;
+  const nav = mergeNavWithAddedGroups(
+    activeSegment.nav,
+    activeSegment.id,
+    addedNavGroupsFromEdits({ "nav-added-groups": getContent("nav-added-groups", "") }),
+  );
 
   // First non-overview nav items across all sections for quick links
-  const quickLinks = activeSegment.nav
-    .flatMap(s => s.items)
+  const quickLinks = nav
+    .flatMap(s => [
+      ...s.items,
+      ...addedNavItems
+        .filter(item => item.sectionKey === `${activeSegment.id}:${s.title}`)
+        .map(item => ({ label: getContent(`nav-label-added-${item.id}`, "New page"), path: `/drafts/${item.id}` })),
+    ])
     .filter(item => item.path !== activeSegment.defaultPath)
     .slice(0, 6);
 
@@ -79,11 +90,14 @@ export function SegmentLandingPage() {
             maxWidth: "52ch",
           }}
         >
-          {`${activeSegment.description}. Browse foundations, components, and the changelog for this design system.`}
+          {nav.some(section => ["Foundations", "Components", "Resources"].includes(section.title))
+            ? `${activeSegment.description.replace(/\.$/, "")}. Browse foundations, components, and the changelog for this design system.`
+            : activeSegment.description.replace(/\.?$/, ".")}
         </EditableText>
       </div>
 
       {/* Quick links */}
+      {quickLinks.length > 0 && (
       <div className="mb-10">
         <h2
           style={{
@@ -161,8 +175,10 @@ export function SegmentLandingPage() {
           ))}
         </div>
       </div>
+      )}
 
       {/* Sections overview */}
+      {nav.length > 0 && (
       <div>
         <h2
           style={{
@@ -185,12 +201,12 @@ export function SegmentLandingPage() {
             overflow: "hidden",
           }}
         >
-          {activeSegment.nav.map((section, i) => (
+          {nav.map((section, i) => (
             <div
               key={section.title}
               className="flex flex-col gap-2 px-4 py-3 md:flex-row md:items-start md:gap-4"
               style={{
-                borderBottom: i < activeSegment.nav.length - 1 ? "1px solid var(--border)" : "none",
+                borderBottom: i < nav.length - 1 ? "1px solid var(--border)" : "none",
                 background: i % 2 === 0 ? "var(--card)" : "transparent",
               }}
             >
@@ -209,7 +225,15 @@ export function SegmentLandingPage() {
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
-                {section.items.map(item => (
+                {[
+                  ...section.items,
+                  ...addedNavItems
+                    .filter(item => item.sectionKey === `${activeSegment.id}:${section.title}`)
+                    .map(item => ({
+                      path: `/drafts/${item.id}`,
+                      label: getContent(`nav-label-added-${item.id}`, "New page"),
+                    })),
+                ].map(item => (
                   <Link
                     key={item.path}
                     to={item.path}
@@ -236,6 +260,7 @@ export function SegmentLandingPage() {
           ))}
         </div>
       </div>
+      )}
     </div>
   );
 }

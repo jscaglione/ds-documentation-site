@@ -2,6 +2,14 @@ import { createContext, useContext, useState, useCallback, useEffect, useRef, Re
 import { useAuth } from "./AuthContext";
 import { loadDocState, saveDocState, EMPTY_DOC_STATE, DocState } from "../lib/api";
 import { draftEditKeys, editingRequested } from "../lib/docEdits";
+import {
+  ADDED_NAV_GROUPS_KEY,
+  addedNavGroupsFromEdits,
+  planAddGroup,
+  removeAddedNavGroup,
+  serializeAddedNavGroups,
+  type AddedNavGroup,
+} from "../lib/addedNavGroups";
 import { isSupabaseConfigured } from "../lib/supabase";
 
 export interface AddedNavItem {
@@ -94,6 +102,9 @@ interface EditModeContextValue {
   addedNavItems: AddedNavItem[];
   addNavItem: (segmentId: string, sectionTitle: string) => string;
   removeAddedNavItem: (id: string) => void;
+  addedNavGroups: AddedNavGroup[];
+  addNavGroup: (segmentId: string, title?: string, existingTitles?: string[]) => string;
+  removeNavGroup: (segmentId: string, title: string) => void;
   // Figma embeds
   figmaBlocks: FigmaBlock[];
   addFigmaBlock: (pageId: string, url: string) => string;
@@ -131,6 +142,9 @@ export const EditModeContext = createContext<EditModeContextValue>({
   addedNavItems: [],
   addNavItem: () => "",
   removeAddedNavItem: () => {},
+  addedNavGroups: [],
+  addNavGroup: () => "",
+  removeNavGroup: () => {},
   figmaBlocks: [],
   addFigmaBlock: () => "",
   removeFigmaBlock: () => {},
@@ -235,14 +249,61 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
     setHiddenNavItems(prev => new Set([...prev, `${segmentId}:${path}`]));
   }, []);
 
+  const addedNavGroups = addedNavGroupsFromEdits(edits);
+
+  const addNavGroup = useCallback((segmentId: string, title?: string, existingTitles: string[] = []): string => {
+    const plan = planAddGroup({
+      segmentId,
+      nav: existingTitles.map(sectionTitle => ({ title: sectionTitle, items: [] })),
+      groups: addedNavGroups,
+      title,
+    });
+    setEdits(prev => {
+      const next = planAddGroup({
+        segmentId,
+        nav: existingTitles.map(sectionTitle => ({ title: sectionTitle, items: [] })),
+        groups: addedNavGroupsFromEdits(prev),
+        title,
+      });
+      return { ...prev, [ADDED_NAV_GROUPS_KEY]: serializeAddedNavGroups(next.groups) };
+    });
+    return plan.sectionTitle;
+  }, [addedNavGroups]);
+
   const addNavItem = useCallback((segmentId: string, sectionTitle: string): string => {
     const id = `added-${Date.now()}`;
     setAddedNavItems(prev => [...prev, { id, sectionKey: `${segmentId}:${sectionTitle}` }]);
     return id;
   }, []);
 
+  const removeNavGroup = useCallback((segmentId: string, title: string) => {
+    setEdits(prev => ({
+      ...prev,
+      [ADDED_NAV_GROUPS_KEY]: serializeAddedNavGroups(
+        removeAddedNavGroup(addedNavGroupsFromEdits(prev), segmentId, title),
+      ),
+    }));
+  }, []);
+
   const removeAddedNavItem = useCallback((id: string) => {
-    setAddedNavItems(prev => prev.filter(item => item.id !== id));
+    setAddedNavItems(prev => {
+      const removed = prev.find(item => item.id === id);
+      const nextItems = prev.filter(item => item.id !== id);
+      if (removed && !nextItems.some(item => item.sectionKey === removed.sectionKey)) {
+        const split = removed.sectionKey.indexOf(":");
+        const segmentId = split > 0 ? removed.sectionKey.slice(0, split) : "";
+        const title = split > 0 ? removed.sectionKey.slice(split + 1) : "";
+        if (segmentId && title) {
+          setEdits(edits => ({
+            ...edits,
+            [ADDED_NAV_GROUPS_KEY]: serializeAddedNavGroups(
+              removeAddedNavGroup(addedNavGroupsFromEdits(edits), segmentId, title),
+            ),
+          }));
+        }
+      }
+      return nextItems;
+    });
     setEdits(prev => {
       const next = { ...prev };
       const keys = draftEditKeys(id);
@@ -411,6 +472,7 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
         hiddenTocIds, hideTocItem, restoreAllTocItems,
         hiddenNavItems, hideNavItem,
         addedNavItems, addNavItem, removeAddedNavItem,
+        addedNavGroups, addNavGroup, removeNavGroup,
         figmaBlocks, addFigmaBlock, removeFigmaBlock, updateFigmaBlockHeight, updateFigmaBlock,
         storybookBlocks, addStorybookBlock, removeStorybookBlock, updateStorybookBlockHeight,
         getDocState, replaceDocState,

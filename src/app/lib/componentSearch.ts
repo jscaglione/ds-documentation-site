@@ -497,7 +497,7 @@ export function buildSearchIndex(input: {
 
   for (const item of addedNavItems) {
     const parsed = splitSectionKey(item.sectionKey);
-    const segment = segments.find(entry => entry.id === parsed?.segmentId) ?? segments[0];
+    const segment = segments.find(entry => entry.id === parsed?.segmentId);
     if (!segment || !item.id) continue;
     const sectionTitle = parsed?.title ?? "";
     const sectionLabel = sectionTitle
