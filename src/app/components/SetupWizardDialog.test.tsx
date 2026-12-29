@@ -48,6 +48,7 @@ describe("SetupWizardDialog", () => {
     expect(html).toContain("Design system name");
     expect(html).toContain("Acme UI");
     expect(html).toContain("Design system icon");
+    expect(html).toContain("Design system version");
     expect(html).toContain("Default theme");
     expect(html).toContain("Open Figma Import after finishing");
     expect(html).toContain("Back");

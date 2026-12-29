@@ -1,4 +1,4 @@
-import { Menu, X, Github, Eye, PencilLine, Settings, LogIn, LogOut } from "lucide-react";
+import { Menu, X, Eye, PencilLine, Settings, LogIn, LogOut } from "lucide-react";
 import { RefObject, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useEditMode } from "../contexts/EditModeContext";
@@ -6,9 +6,9 @@ import { useAuth } from "../contexts/AuthContext";
 import { FigmaImportDialog } from "./FigmaImportDialog";
 import { SearchField } from "./ComponentSearch";
 import { FIGMA_IMPORT_AFTER_SETUP_KEY, readSessionFlag, writeSessionFlag } from "../lib/workspaceSetup";
-import { VersionBadge } from "./VersionBadge";
 import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import { BrandMark } from "./BrandMark";
+import { displayBrandVersion } from "../lib/branding";
 
 interface TopBarProps {
   onMobileMenuToggle: () => void;
@@ -23,6 +23,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
   const [importOpen, setImportOpen] = useState(false);
   const { isEditing, setIsEditing } = useEditMode();
   const { branding } = useSiteSettings();
+  const designSystemVersion = displayBrandVersion(branding.version);
   const { session, profile, canEdit, isAdmin: isAdminUser, signOut } = useAuth();
   const location = useLocation();
   const isAdmin = location.pathname.startsWith("/admin");
@@ -102,21 +103,24 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
         </span>
       )}
 
-      {/* Version badge */}
-      <div
-        className={`shrink-0 px-2 py-0.5 items-center gap-1.5 ${slimMobile ? "hidden md:flex" : "hidden sm:flex"}`}
-        style={{
-          background: "var(--secondary)",
-          borderRadius: "var(--radius)",
-          fontSize: "0.6875rem",
-          fontFamily: "var(--font-mono)",
-          color: "var(--muted-foreground)",
-          fontWeight: 500,
-          letterSpacing: "0.02em",
-        }}
-      >
-        <VersionBadge />
-      </div>
+      {/* Design system version — hidden when unset. App version lives in the sidebar footer. */}
+      {designSystemVersion && (
+        <div
+          data-ds-version=""
+          className="shrink-0 px-2 py-0.5 flex items-center gap-1.5"
+          style={{
+            background: "var(--secondary)",
+            borderRadius: "var(--radius)",
+            fontSize: "0.6875rem",
+            fontFamily: "var(--font-mono)",
+            color: "var(--muted-foreground)",
+            fontWeight: 500,
+            letterSpacing: "0.02em",
+          }}
+        >
+          {designSystemVersion}
+        </div>
+      )}
 
       {/* Search */}
       <div className="flex-1 max-w-md mx-auto hidden md:block">
@@ -125,7 +129,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
 
       {!slimMobile && <div className="flex-1 md:hidden" />}
 
-      {/* Right actions — kept off the slim phone bar; sign-in and GitHub live in the drawer. */}
+      {/* Right actions — kept off the slim phone bar; sign-in lives in the drawer. */}
       <div className={`items-center gap-2 shrink-0 ${slimMobile ? "hidden md:flex" : "flex"}`}>
 
         {/* Edit / Preview toggle — editors and admins only */}
@@ -266,21 +270,6 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
             <span className="hidden lg:inline">Sign in</span>
           </Link>
         )}
-
-        <a
-          href="https://github.com"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-8 h-8 flex items-center justify-center transition-colors duration-100"
-          style={{
-            color: "var(--muted-foreground)",
-            borderRadius: "var(--radius)",
-          }}
-          onMouseEnter={e => (e.currentTarget.style.background = "var(--muted)")}
-          onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
-        >
-          <Github size={15} />
-        </a>
 
         {/* Mobile menu toggle — admin shell only. Docs uses the slim-bar button. */}
         {!slimMobile && (

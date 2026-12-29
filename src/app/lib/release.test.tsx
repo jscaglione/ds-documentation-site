@@ -97,7 +97,7 @@ describe("release metadata", () => {
     expect(latestWebReleaseDate()).toBe(latest.date);
     expect(versionBadgeText()).toBe(`v${latest.version}`);
     expect(overviewVersionText()).toBe(`Version ${latest.version}`);
-    expect(sidebarVersionText()).toBe(`Design System v${latest.version}`);
+    expect(sidebarVersionText()).toBe(`DS Docs v${latest.version}`);
     expect(sidebarUpdatedText()).toBe(`Last updated ${latest.date}`);
     expect(versionBadgeText()).not.toContain("2.6.0");
   });
@@ -181,11 +181,11 @@ describe("version badges and beta framing", () => {
     expect(html).not.toContain(">48<");
   });
 
-  it("renders the top bar version from WEB_CHANGELOG[0] with a Beta pill", () => {
+  it("hides the header version badge when no design system version is set", () => {
     const html = renderApp(createElement(TopBar, { onMobileMenuToggle: () => {}, isMobileMenuOpen: false }));
-    expect(html).toContain(versionBadgeText());
-    expect(html).toContain("Beta");
-    expect(html).not.toContain("v2.6.0");
+    expect(html).not.toContain("data-ds-version");
+    expect(html).not.toContain(versionBadgeText());
+    expect(html).not.toContain("Beta");
   });
 
   it("renders the sidebar footer from WEB_CHANGELOG[0] with a Beta pill", () => {
@@ -203,7 +203,9 @@ describe("version badges and beta framing", () => {
     expect(html).toContain(sidebarVersionText());
     expect(html).toContain(sidebarUpdatedText());
     expect(html).toContain("Beta");
+    expect(html).toContain("DS Docs");
     expect(html).not.toContain("Design System v2.6.0");
+    expect(html).not.toContain("Design System v");
     expect(html).not.toContain("Last updated December 2026");
   });
 

@@ -15,11 +15,13 @@ import {
   faviconSvgForIcon,
   formatDocumentTitle,
   pageTitleForPath,
+  displayBrandVersion,
   parseBranding,
   readBrandingCache,
   resolveBranding,
   serializeBranding,
   validateBrandName,
+  validateBrandVersion,
   writeBrandingCache,
 } from "./branding";
 import { finishSetup, defaultSetupForm } from "./workspaceSetup";
@@ -37,10 +39,16 @@ describe("branding parse and resolve", () => {
   });
 
   it("parses a stored name and icon and rejects invalid payloads", () => {
-    expect(parseBranding('{"name":"Acme UI","icon":"Layers"}')).toEqual({ name: "Acme UI", icon: "Layers" });
+    expect(parseBranding('{"name":"Acme UI","icon":"Layers"}')).toEqual({ name: "Acme UI", icon: "Layers", version: "" });
+    expect(parseBranding('{"name":"Sallie DS","icon":"Gem","version":"1.0"}')).toEqual({
+      name: "Sallie DS",
+      icon: "Gem",
+      version: "1.0",
+    });
     expect(parseBranding({ name: "  Northstar  ", icon: "not-an-icon" })).toEqual({
       name: "Northstar",
       icon: DEFAULT_BRAND_ICON,
+      version: "",
     });
     expect(parseBranding("")).toBeNull();
     expect(parseBranding("{")).toBeNull();
@@ -49,8 +57,9 @@ describe("branding parse and resolve", () => {
   });
 
   it("round-trips serialize and parse", () => {
-    const branding = { name: "Acme UI", icon: "Sparkles" as const };
+    const branding = { name: "Acme UI", icon: "Sparkles" as const, version: "1.0" };
     expect(parseBranding(serializeBranding(branding))).toEqual(branding);
+    expect(serializeBranding({ name: "Acme UI", icon: "Sparkles", version: "" })).toBe('{"name":"Acme UI","icon":"Sparkles"}');
   });
 
   it("falls back to the current default name and icon", () => {
@@ -58,6 +67,7 @@ describe("branding parse and resolve", () => {
     expect(resolveBranding({ stored: null, legacyName: null })).toEqual({
       name: DEFAULT_BRAND_NAME,
       icon: DEFAULT_BRAND_ICON,
+      version: "",
     });
     expect(DEFAULT_BRAND_NAME).toBe("DS Docs");
   });
@@ -66,11 +76,21 @@ describe("branding parse and resolve", () => {
     expect(resolveBranding({ stored: null, legacyName: "Acme UI" })).toEqual({
       name: "Acme UI",
       icon: DEFAULT_BRAND_ICON,
+      version: "",
     });
     expect(resolveBranding({
-      stored: { name: "Northstar", icon: "Gem" },
+      stored: { name: "Northstar", icon: "Gem", version: "2.1" },
       legacyName: "Acme UI",
-    })).toEqual({ name: "Northstar", icon: "Gem" });
+    })).toEqual({ name: "Northstar", icon: "Gem", version: "2.1" });
+  });
+
+  it("shows a leading v once and hides an empty design system version", () => {
+    expect(displayBrandVersion("")).toBeNull();
+    expect(displayBrandVersion("1.0")).toBe("v1.0");
+    expect(displayBrandVersion("v1.0")).toBe("v1.0");
+    expect(displayBrandVersion("V2")).toBe("v2");
+    expect(validateBrandVersion("")).toBeNull();
+    expect(validateBrandVersion("123456789012345678901")).toMatch(/20/);
   });
 
   it("validates the name with the same rules as the setup wizard", () => {
@@ -87,9 +107,9 @@ describe("branding cache", () => {
       getItem: (key: string) => store.get(key) ?? null,
       setItem: (key: string, value: string) => { store.set(key, value); },
     };
-    writeBrandingCache({ name: "Acme UI", icon: "Layers" }, storage);
+    writeBrandingCache({ name: "Acme UI", icon: "Layers", version: "1.0" }, storage);
     expect(store.get(BRANDING_CACHE_KEY)).toContain("Acme UI");
-    expect(readBrandingCache(storage)).toEqual({ name: "Acme UI", icon: "Layers" });
+    expect(readBrandingCache(storage)).toEqual({ name: "Acme UI", icon: "Layers", version: "1.0" });
   });
 });
 
@@ -145,21 +165,23 @@ describe("wizard branding path", () => {
         step: 3,
         name: "Acme UI",
         icon: "Layers",
+        version: "1.0",
       },
       current: { ...EMPTY_DOC_STATE },
       systems: DESIGN_SYSTEMS,
     });
     expect("error" in result).toBe(false);
     if ("error" in result) return;
-    expect(result.branding).toEqual({ name: "Acme UI", icon: "Layers" });
+    expect(result.branding).toEqual({ name: "Acme UI", icon: "Layers", version: "1.0" });
     expect(result.state.edits["workspace-name"]).toBe("Acme UI");
-    expect(brandingFromSetup(result.branding)).toEqual({ name: "Acme UI", icon: "Layers" });
+    expect(brandingFromSetup(result.branding)).toEqual({ name: "Acme UI", icon: "Layers", version: "1.0" });
   });
 
   it("falls unknown wizard icons back to the default mark", () => {
     expect(brandingFromSetup({ name: "Acme UI", icon: "upload.svg" })).toEqual({
       name: "Acme UI",
       icon: DEFAULT_BRAND_ICON,
+      version: "",
     });
   });
 });

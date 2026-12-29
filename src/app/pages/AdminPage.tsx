@@ -1290,7 +1290,7 @@ export function AdminPage() {
                 Settings
               </h1>
               <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: 0 }}>
-                Set the design system name and icon, choose a theme for this browser, manage main navigation, set the Storybook URL, add API integrations, and manage users and roles
+                Set the design system name, icon, and version, choose a theme for this browser, manage main navigation, set the Storybook URL, add API integrations, and manage users and roles
               </p>
             </div>
           </div>

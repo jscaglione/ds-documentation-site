@@ -1,7 +1,7 @@
-import { createElement, type ReactElement } from "react";
+import { createElement, createRef, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import "../../design-systems";
 import { DESIGN_SYSTEMS } from "../../design-systems";
 import { AuthContext } from "../contexts/AuthContext";
@@ -9,9 +9,26 @@ import { EditModeContext } from "../contexts/EditModeContext";
 import { SiteSettingsContext } from "../contexts/SiteSettingsContext";
 import { DEFAULT_BRANDING } from "../lib/branding";
 import { TopBar } from "./TopBar";
+import { Sidebar } from "./Sidebar";
+import { SegmentProvider } from "../contexts/SegmentContext";
 import { BrandingSettingsCard } from "./BrandingSettingsCard";
 import { SetupWizardDialog } from "./SetupWizardDialog";
 import { roleGateDecision } from "../lib/accountApproval";
+
+function installStorage() {
+  const store = new Map<string, string>();
+  const memory = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => { store.set(key, value); },
+    removeItem: (key: string) => { store.delete(key); },
+    clear: () => store.clear(),
+    key: (index: number) => [...store.keys()][index] ?? null,
+    get length() { return store.size; },
+  };
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: memory });
+}
+
+beforeAll(installStorage);
 
 const editValue = {
   isEditing: false,
@@ -88,16 +105,61 @@ describe("header branding", () => {
     expect(html).toContain("DS Docs");
     expect(html).toContain('data-brand-icon="default"');
     expect(html).toContain("data-brand-name");
+    expect(html).not.toContain("github.com");
+    expect(html).not.toContain("GitHub");
+    expect(html).not.toContain("data-ds-version");
   });
 
-  it("renders a saved name and icon", () => {
+  it("renders a saved name, icon, and design system version", () => {
     const html = render(
       createElement(TopBar, { onMobileMenuToggle: () => {}, isMobileMenuOpen: false }),
-      { settings: { branding: { name: "Acme UI", icon: "Layers" } } },
+      { settings: { branding: { name: "Sallie DS", icon: "Gem", version: "1.0" } } },
     );
-    expect(html).toContain("Acme UI");
-    expect(html).toContain('data-brand-icon="Layers"');
+    expect(html).toContain("Sallie DS");
+    expect(html).toContain('data-brand-icon="Gem"');
+    expect(html).toContain("data-ds-version");
+    expect(html).toContain("v1.0");
     expect(html).not.toContain(">DS Docs<");
+  });
+
+  it("does not render a GitHub link in the mobile docs drawer", () => {
+    const html = renderToStaticMarkup(
+      createElement(
+        AuthContext.Provider,
+        { value: authValue() as never },
+        createElement(
+          SiteSettingsContext.Provider,
+          { value: settingsValue() as never },
+          createElement(
+            EditModeContext.Provider,
+            { value: editValue as never },
+            createElement(
+              MemoryRouter,
+              { initialEntries: ["/"] },
+              createElement(
+                SegmentProvider,
+                null,
+                createElement(Sidebar, {
+                  layout: "drawer",
+                  isOpen: true,
+                  expandSection: null,
+                  onClose: () => {},
+                  onOpen: () => {},
+                  returnFocusRef: createRef<HTMLElement>(),
+                  menuButtonRef: createRef<HTMLButtonElement>(),
+                }),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(html).toContain("Sign in");
+    expect(html).toContain("DS Docs");
+    expect(html).toContain("v2.22.0");
+    expect(html).toContain("Beta");
+    expect(html).not.toContain("github.com");
+    expect(html).not.toContain("GitHub");
   });
 });
 
@@ -107,10 +169,11 @@ describe("admin branding settings", () => {
     expect(hidden).toBe("");
     const shown = render(createElement(BrandingSettingsCard), {
       auth: { isAdmin: true, isApproved: true, role: "admin" },
-      settings: { branding: { name: "Acme UI", icon: "Gem" } },
+      settings: { branding: { name: "Sallie DS", icon: "Gem", version: "1.0" } },
     });
     expect(shown).toContain("Design system branding");
-    expect(shown).toContain("Acme UI");
+    expect(shown).toContain("Sallie DS");
+    expect(shown).toContain("Design system version");
     expect(shown).toContain("Save branding");
     expect(shown).toContain('data-branding-settings');
   });

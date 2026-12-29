@@ -13,6 +13,7 @@ export const DEFAULT_BRAND_NAME = "DS Docs";
 export const DEFAULT_BRAND_ICON = "default";
 
 export const BRAND_NAME_MAX = 60;
+export const BRAND_VERSION_MAX = 20;
 export const LEGACY_WORKSPACE_NAME_KEY = "workspace-name";
 
 /**
@@ -48,11 +49,14 @@ export type BrandIconId = (typeof BRAND_ICON_IDS)[number];
 export interface Branding {
   name: string;
   icon: BrandIconId;
+  /** Optional design-system version. Empty means the header badge stays hidden. */
+  version: string;
 }
 
 export const DEFAULT_BRANDING: Branding = {
   name: DEFAULT_BRAND_NAME,
   icon: DEFAULT_BRAND_ICON,
+  version: "",
 };
 
 const ICON_SET = new Set<string>(BRAND_ICON_IDS);
@@ -67,6 +71,25 @@ export function validateBrandName(name: string): string | null {
   if (trimmed.length < 2) return "Use at least 2 characters.";
   if (trimmed.length > BRAND_NAME_MAX) return `Use ${BRAND_NAME_MAX} characters or fewer.`;
   return null;
+}
+
+export function normalizeBrandVersion(version: string | null | undefined): string {
+  return (version ?? "").trim();
+}
+
+export function validateBrandVersion(version: string): string | null {
+  const trimmed = normalizeBrandVersion(version);
+  if (!trimmed) return null;
+  if (trimmed.length > BRAND_VERSION_MAX) return `Use ${BRAND_VERSION_MAX} characters or fewer.`;
+  return null;
+}
+
+/** Header badge text. A leading v is shown once; empty input hides the badge. */
+export function displayBrandVersion(version: string | null | undefined): string | null {
+  const trimmed = normalizeBrandVersion(version);
+  if (!trimmed) return null;
+  const rest = trimmed.replace(/^[vV]/, "");
+  return rest ? `v${rest}` : "v";
 }
 
 export function parseBranding(raw: unknown): Branding | null {
@@ -85,13 +108,16 @@ export function parseBranding(raw: unknown): Branding | null {
   const name = typeof record.name === "string" ? record.name.trim() : "";
   if (!name || name.length > BRAND_NAME_MAX) return null;
   const icon = isBrandIconId(record.icon) ? record.icon : DEFAULT_BRAND_ICON;
-  return { name, icon };
+  const rawVersion = typeof record.version === "string" ? normalizeBrandVersion(record.version) : "";
+  const version = rawVersion.length <= BRAND_VERSION_MAX ? rawVersion : "";
+  return { name, icon, version };
 }
 
 export function serializeBranding(branding: Branding): string {
   const name = branding.name.trim();
   const icon = isBrandIconId(branding.icon) ? branding.icon : DEFAULT_BRAND_ICON;
-  return JSON.stringify({ name, icon });
+  const version = normalizeBrandVersion(branding.version);
+  return JSON.stringify(version ? { name, icon, version } : { name, icon });
 }
 
 /**
@@ -104,23 +130,27 @@ export function resolveBranding(input: {
   legacyName?: string | null;
 }): Branding {
   if (input.stored?.name.trim()) {
+    const version = normalizeBrandVersion(input.stored.version);
     return {
       name: input.stored.name.trim(),
       icon: isBrandIconId(input.stored.icon) ? input.stored.icon : DEFAULT_BRAND_ICON,
+      version: version.length <= BRAND_VERSION_MAX ? version : "",
     };
   }
   const legacy = input.legacyName?.trim() ?? "";
   if (legacy) {
-    return { name: legacy.slice(0, BRAND_NAME_MAX), icon: DEFAULT_BRAND_ICON };
+    return { name: legacy.slice(0, BRAND_NAME_MAX), icon: DEFAULT_BRAND_ICON, version: "" };
   }
   return { ...DEFAULT_BRANDING };
 }
 
-export function brandingFromSetup(input: { name: string; icon?: string | null }): Branding {
+export function brandingFromSetup(input: { name: string; icon?: string | null; version?: string | null }): Branding {
   const name = input.name.trim() || DEFAULT_BRAND_NAME;
+  const version = normalizeBrandVersion(input.version);
   return {
     name,
     icon: isBrandIconId(input.icon) ? input.icon : DEFAULT_BRAND_ICON,
+    version: version.length <= BRAND_VERSION_MAX ? version : "",
   };
 }
 

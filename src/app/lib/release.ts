@@ -34,8 +34,11 @@ export function overviewVersionText(entries: ChangelogEntry[] = WEB_CHANGELOG): 
   return `Version ${latestWebVersion(entries)}`;
 }
 
+/** Fixed host-app label for the sidebar footer. Branding does not change this. */
+export const APP_DISPLAY_NAME = "DS Docs";
+
 export function sidebarVersionText(entries: ChangelogEntry[] = WEB_CHANGELOG): string {
-  return `Design System ${versionBadgeText(entries)}`;
+  return `${APP_DISPLAY_NAME} ${versionBadgeText(entries)}`;
 }
 
 export function sidebarUpdatedText(entries: ChangelogEntry[] = WEB_CHANGELOG): string {

@@ -3,8 +3,10 @@ import { useAuth } from "../contexts/AuthContext";
 import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import {
   DEFAULT_BRAND_ICON,
+  displayBrandVersion,
   isBrandIconId,
   validateBrandName,
+  validateBrandVersion,
   type BrandIconId,
 } from "../lib/branding";
 import { BrandIconPicker } from "./BrandIconPicker";
@@ -15,6 +17,7 @@ export function BrandingSettingsCard() {
   const { branding, brandingLoaded, saveBranding } = useSiteSettings();
   const [nameDraft, setNameDraft] = useState<string | null>(null);
   const [iconDraft, setIconDraft] = useState<BrandIconId | null>(null);
+  const [versionDraft, setVersionDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -23,6 +26,8 @@ export function BrandingSettingsCard() {
 
   const name = nameDraft ?? branding.name;
   const icon = iconDraft ?? branding.icon;
+  const version = versionDraft ?? branding.version;
+  const versionBadge = displayBrandVersion(version);
 
   async function onSave() {
     const nameError = validateBrandName(name);
@@ -31,14 +36,21 @@ export function BrandingSettingsCard() {
       setError(nameError);
       return;
     }
+    const versionError = validateBrandVersion(version);
+    if (versionError) {
+      setSaved(false);
+      setError(versionError);
+      return;
+    }
     const nextIcon = isBrandIconId(icon) ? icon : DEFAULT_BRAND_ICON;
     setBusy(true);
     setError(null);
     setSaved(false);
     try {
-      await saveBranding({ name: name.trim(), icon: nextIcon });
+      await saveBranding({ name: name.trim(), icon: nextIcon, version: version.trim() });
       setNameDraft(null);
       setIconDraft(null);
+      setVersionDraft(null);
       setSaved(true);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save branding");
@@ -61,7 +73,7 @@ export function BrandingSettingsCard() {
         Design system branding
       </h2>
       <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: "0 0 16px", lineHeight: 1.6 }}>
-        Name and icon shown in the site header, browser tab, and favicon. Every visitor can read these values. Only admins can change them.
+        Name, icon, and optional version shown in the site header. The tab title and favicon use the name and icon. Every visitor can read these values. Only admins can change them.
       </p>
 
       <div className="flex items-center gap-2.5 mb-4">
@@ -69,6 +81,11 @@ export function BrandingSettingsCard() {
         <span style={{ fontFamily: "var(--font-sans)", fontWeight: 600, fontSize: "0.9375rem", color: "var(--foreground)" }}>
           {name.trim() || branding.name}
         </span>
+        {versionBadge && (
+          <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.6875rem", color: "var(--muted-foreground)" }}>
+            {versionBadge}
+          </span>
+        )}
       </div>
 
       <label className="flex flex-col gap-1.5 mb-4">
@@ -95,6 +112,34 @@ export function BrandingSettingsCard() {
             width: "100%",
           }}
         />
+      </label>
+
+      <label className="flex flex-col gap-1.5 mb-4">
+        <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "var(--foreground)" }}>
+          Design system version
+        </span>
+        <input
+          type="text"
+          value={brandingLoaded ? version : ""}
+          disabled={!brandingLoaded || busy}
+          placeholder={brandingLoaded ? "Optional, e.g. 1.0" : "Loading…"}
+          onChange={event => { setVersionDraft(event.target.value); setSaved(false); setError(null); }}
+          onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void onSave(); } }}
+          style={{
+            fontFamily: "var(--font-sans)",
+            fontSize: "0.875rem",
+            padding: "8px 10px",
+            border: "1px solid var(--border)",
+            borderRadius: "var(--radius)",
+            background: "var(--input-background)",
+            color: "var(--foreground)",
+            outline: "none",
+            width: "100%",
+          }}
+        />
+        <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--muted-foreground)" }}>
+          Optional. Leave blank to hide the header badge. A leading v is shown once.
+        </span>
       </label>
 
       <div className="mb-4">
@@ -134,7 +179,7 @@ export function BrandingSettingsCard() {
       )}
       {saved && !error && (
         <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--success-foreground)", margin: "10px 0 0" }}>
-          Saved. The header, tab title, and favicon now use this name and icon.
+          Saved. The header, tab title, and favicon now use this branding.
         </p>
       )}
     </section>

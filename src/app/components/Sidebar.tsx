@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useLayoutEffect, CSSProperties, MutableRefObject, RefObject, type DragEvent } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
-import { ArrowDown, ArrowUp, ChevronDown, Github, GripVertical, LogIn, LogOut, Menu, Settings, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, GripVertical, LogIn, LogOut, Menu, Settings, X } from "lucide-react";
 import { ThemeControl } from "./ThemeControl";
 import { useSegment } from "../contexts/SegmentContext";
 import { useEditMode } from "../contexts/EditModeContext";
@@ -1146,9 +1146,6 @@ export function Sidebar({
                 <LogIn size={16} /> Sign in
               </Link>
             )}
-            <a href="https://github.com" target="_blank" rel="noopener noreferrer" style={drawerLinkStyle}>
-              <Github size={16} /> GitHub
-            </a>
           </div>
         )}
       </aside>

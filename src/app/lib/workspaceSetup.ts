@@ -1,4 +1,5 @@
 import type { AddedNavItem, FigmaBlock, StorybookBlock } from "../contexts/EditModeContext";
+import { validateBrandVersion } from "./branding";
 import type { ThemeChoice } from "./theme";
 import { parseThemeChoice } from "./theme";
 import { hiddenNavKey } from "./navDeletion";
@@ -51,10 +52,12 @@ export interface SetupFormState {
   template: SetupTemplate;
   name: string;
   icon: string;
+  version: string;
   theme: ThemeChoice;
   openFigmaImport: boolean;
   includeComponentScaffold: boolean;
   nameError: string | null;
+  versionError: string | null;
 }
 
 export interface SetupFinishResult {
@@ -62,7 +65,7 @@ export interface SetupFinishResult {
   theme: ThemeChoice;
   openFigmaImport: boolean;
   overviewPath: string;
-  branding: { name: string; icon: string };
+  branding: { name: string; icon: string; version: string };
 }
 
 export interface NavSystem {
@@ -127,10 +130,12 @@ export function defaultSetupForm(): SetupFormState {
     template: "starter",
     name: DEFAULT_WORKSPACE_NAME,
     icon: "default",
+    version: "",
     theme: "system",
     openFigmaImport: false,
     includeComponentScaffold: false,
     nameError: null,
+    versionError: null,
   };
 }
 
@@ -194,18 +199,26 @@ export function validateWorkspaceName(name: string): string | null {
 }
 
 export function wizardNext(form: SetupFormState): SetupFormState {
-  if (form.step === 1) return { ...form, step: 2, nameError: null };
+  if (form.step === 1) return { ...form, step: 2, nameError: null, versionError: null };
   if (form.step === 2) {
     const nameError = validateWorkspaceName(form.name);
-    if (nameError) return { ...form, nameError };
-    return { ...form, step: 3, nameError: null, name: form.name.trim() };
+    const versionError = validateBrandVersion(form.version);
+    if (nameError || versionError) return { ...form, nameError, versionError };
+    return {
+      ...form,
+      step: 3,
+      nameError: null,
+      versionError: null,
+      name: form.name.trim(),
+      version: form.version.trim(),
+    };
   }
   return form;
 }
 
 export function wizardBack(form: SetupFormState): SetupFormState {
-  if (form.step === 3) return { ...form, step: 2, nameError: null };
-  if (form.step === 2) return { ...form, step: 1, nameError: null };
+  if (form.step === 3) return { ...form, step: 2, nameError: null, versionError: null };
+  if (form.step === 2) return { ...form, step: 1, nameError: null, versionError: null };
   return form;
 }
 
@@ -293,6 +306,8 @@ export function finishSetup(input: {
 }): SetupFinishResult | { error: string } {
   const nameError = validateWorkspaceName(input.form.name);
   if (nameError) return { error: nameError };
+  const versionError = validateBrandVersion(input.form.version);
+  if (versionError) return { error: versionError };
   return {
     state: seedWorkspace({
       template: input.form.template,
@@ -308,6 +323,7 @@ export function finishSetup(input: {
     branding: {
       name: input.form.name.trim() || DEFAULT_WORKSPACE_NAME,
       icon: input.form.icon || "default",
+      version: input.form.version.trim(),
     },
   };
 }

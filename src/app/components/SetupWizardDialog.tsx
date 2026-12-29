@@ -14,7 +14,7 @@ import {
   type SetupStep,
   type SetupTemplate,
 } from "../lib/workspaceSetup";
-import { DEFAULT_BRAND_ICON, isBrandIconId } from "../lib/branding";
+import { DEFAULT_BRAND_ICON, displayBrandVersion, isBrandIconId } from "../lib/branding";
 import { BrandIconPicker } from "./BrandIconPicker";
 import { BrandMark } from "./BrandMark";
 
@@ -77,7 +77,12 @@ export function SetupWizardDialog({
   const canFinish = !busy;
 
   function patch(update: Partial<SetupFormState>) {
-    setForm(current => ({ ...current, ...update, nameError: update.name !== undefined ? null : current.nameError }));
+    setForm(current => ({
+      ...current,
+      ...update,
+      nameError: update.name !== undefined ? null : current.nameError,
+      versionError: update.version !== undefined ? null : current.versionError,
+    }));
   }
 
   function goNext() {
@@ -90,11 +95,16 @@ export function SetupWizardDialog({
 
   function finish() {
     const next = wizardNext({ ...form, step: 2 });
-    if (next.nameError) {
-      setForm({ ...form, step: 2, nameError: next.nameError });
+    if (next.nameError || next.versionError) {
+      setForm({ ...form, step: 2, nameError: next.nameError, versionError: next.versionError });
       return;
     }
-    onFinish({ ...form, name: form.name.trim(), icon: isBrandIconId(form.icon) ? form.icon : DEFAULT_BRAND_ICON });
+    onFinish({
+      ...form,
+      name: form.name.trim(),
+      icon: isBrandIconId(form.icon) ? form.icon : DEFAULT_BRAND_ICON,
+      version: form.version.trim(),
+    });
   }
 
   return (
@@ -250,6 +260,27 @@ export function SetupWizardDialog({
                 )}
               </label>
 
+              <label className="flex flex-col gap-1.5">
+                <span style={labelStyle}>Design system version</span>
+                <input
+                  type="text"
+                  value={form.version}
+                  placeholder="Optional, e.g. 1.0"
+                  aria-invalid={form.versionError ? true : undefined}
+                  aria-describedby={form.versionError ? "setup-version-error" : undefined}
+                  onChange={event => patch({ version: event.target.value })}
+                  style={{
+                    ...inputStyle,
+                    borderColor: form.versionError ? "var(--destructive)" : "var(--border)",
+                  }}
+                />
+                {form.versionError && (
+                  <span id="setup-version-error" role="alert" style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--destructive)" }}>
+                    {form.versionError}
+                  </span>
+                )}
+              </label>
+
               <div>
                 <p id="setup-icon-label" style={{ ...labelStyle, marginBottom: 8 }}>Design system icon</p>
                 <BrandIconPicker
@@ -321,6 +352,7 @@ export function SetupWizardDialog({
                 />
               )}
               <SummaryRow label="Design system name" value={form.name.trim() || DEFAULT_WORKSPACE_NAME} />
+              <SummaryRow label="Design system version" value={displayBrandVersion(form.version) ?? "Not set"} />
               <div className="flex items-baseline justify-between gap-4">
                 <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)" }}>Design system icon</span>
                 <BrandMark icon={isBrandIconId(form.icon) ? form.icon : DEFAULT_BRAND_ICON} />
