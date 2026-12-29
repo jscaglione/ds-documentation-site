@@ -19,6 +19,7 @@ import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import { isHttpStorybookUrl, normalizeStorybookUrl } from "../lib/storybook";
 import { AiAssistAdminSection } from "../components/AiAssistAdminSection";
 import { NavigationAdminTab } from "../components/NavigationAdminTab";
+import { BrandingSettingsCard } from "../components/BrandingSettingsCard";
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
@@ -1192,6 +1193,7 @@ function AppearanceTab() {
   const { openWizard } = useSetupWizard();
   return (
     <div className="flex flex-col gap-4" style={{ maxWidth: "32rem" }}>
+      <BrandingSettingsCard />
       <section
         style={{
           border: "1px solid var(--border)",
@@ -1222,7 +1224,7 @@ function AppearanceTab() {
           Workspace setup
         </h2>
         <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: "0 0 16px", lineHeight: 1.6 }}>
-          Run the first-run wizard to choose a blank slate or a starter scaffold, name the design system, and set a default theme.
+          Run the first-run wizard to choose a blank slate or a starter scaffold, name the design system, pick an icon, and set a default theme.
           Re-running it on a populated workspace shows a warning before the navigation outline is replaced.
         </p>
         <button
@@ -1253,6 +1255,7 @@ type TabId = typeof TABS[number]["id"];
 
 export function AdminPage() {
   const [activeTab, setActiveTab] = useState<TabId>("appearance");
+  const { branding } = useSiteSettings();
 
   return (
     <div style={{ minHeight: "calc(100vh - 56px)", background: "var(--background)" }}>
@@ -1267,7 +1270,7 @@ export function AdminPage() {
               onMouseEnter={e => ((e.currentTarget as HTMLElement).style.color = "var(--foreground)")}
               onMouseLeave={e => ((e.currentTarget as HTMLElement).style.color = "var(--muted-foreground)")}
             >
-              DS Docs
+              {branding.name}
             </Link>
             <ChevronRight size={12} style={{ color: "var(--muted-foreground)" }} />
             <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--foreground)", fontWeight: 500 }}>
@@ -1287,7 +1290,7 @@ export function AdminPage() {
                 Settings
               </h1>
               <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)", margin: 0 }}>
-                Choose a theme for this browser, manage main navigation, set the Storybook URL, add API integrations, and manage users and roles
+                Set the design system name and icon, choose a theme for this browser, manage main navigation, set the Storybook URL, add API integrations, and manage users and roles
               </p>
             </div>
           </div>

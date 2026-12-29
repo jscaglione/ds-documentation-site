@@ -290,6 +290,7 @@ describe("wizard flow", () => {
     expect(result.theme).toBe("dark");
     expect(result.state.edits[WORKSPACE_SETUP_COMPLETE_KEY]).toBe("1");
     expect(result.state.edits[WORKSPACE_TEMPLATE_KEY]).toBe("starter");
+    expect(result.branding).toEqual({ name: "Acme UI", icon: "default" });
   });
 
   it("allows the localhost preview hook and ignores it on a public host", () => {

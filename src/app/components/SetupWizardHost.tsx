@@ -3,7 +3,9 @@ import { useLocation, useNavigate } from "react-router";
 import { DESIGN_SYSTEMS } from "../../design-systems";
 import { useAuth } from "../contexts/AuthContext";
 import { useEditMode } from "../contexts/EditModeContext";
+import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import { useTheme } from "../contexts/ThemeContext";
+import { brandingFromSetup } from "../lib/branding";
 import { listDocComponentsForSearch } from "../lib/api";
 import {
   FIGMA_IMPORT_AFTER_SETUP_KEY,
@@ -34,6 +36,7 @@ export function useSetupWizard() {
 export function SetupWizardHost({ children }: { children?: ReactNode }) {
   const { isAdmin, loading: authLoading } = useAuth();
   const { loading: docLoading, getDocState, replaceDocState } = useEditMode();
+  const { saveBranding } = useSiteSettings();
   const { setChoice } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -113,6 +116,7 @@ export function SetupWizardHost({ children }: { children?: ReactNode }) {
     try {
       if (!preview) {
         await replaceDocState(result.state);
+        await saveBranding(brandingFromSetup(result.branding));
       }
       setChoice(result.theme);
       writeSessionFlag(SETUP_DISMISS_SESSION_KEY, true);
@@ -128,7 +132,7 @@ export function SetupWizardHost({ children }: { children?: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, [getDocState, navigate, preview, replaceDocState, setChoice]);
+  }, [getDocState, navigate, preview, replaceDocState, saveBranding, setChoice]);
 
   const previewStep = preview ? previewStepFromSearch(location.search) : null;
   const initialForm = useMemo(

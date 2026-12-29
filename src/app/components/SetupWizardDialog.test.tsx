@@ -47,6 +47,7 @@ describe("SetupWizardDialog", () => {
     const html = render({ initialForm: { step: 2, name: "Acme UI", theme: "light" } });
     expect(html).toContain("Design system name");
     expect(html).toContain("Acme UI");
+    expect(html).toContain("Design system icon");
     expect(html).toContain("Default theme");
     expect(html).toContain("Open Figma Import after finishing");
     expect(html).toContain("Back");

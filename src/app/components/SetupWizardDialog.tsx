@@ -14,6 +14,9 @@ import {
   type SetupStep,
   type SetupTemplate,
 } from "../lib/workspaceSetup";
+import { DEFAULT_BRAND_ICON, isBrandIconId } from "../lib/branding";
+import { BrandIconPicker } from "./BrandIconPicker";
+import { BrandMark } from "./BrandMark";
 
 const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
   { value: "system", label: "System" },
@@ -91,7 +94,7 @@ export function SetupWizardDialog({
       setForm({ ...form, step: 2, nameError: next.nameError });
       return;
     }
-    onFinish({ ...form, name: form.name.trim() });
+    onFinish({ ...form, name: form.name.trim(), icon: isBrandIconId(form.icon) ? form.icon : DEFAULT_BRAND_ICON });
   }
 
   return (
@@ -247,6 +250,15 @@ export function SetupWizardDialog({
                 )}
               </label>
 
+              <div>
+                <p id="setup-icon-label" style={{ ...labelStyle, marginBottom: 8 }}>Design system icon</p>
+                <BrandIconPicker
+                  value={isBrandIconId(form.icon) ? form.icon : DEFAULT_BRAND_ICON}
+                  labelledBy="setup-icon-label"
+                  onChange={icon => patch({ icon })}
+                />
+              </div>
+
               <fieldset style={{ border: "none", margin: 0, padding: 0 }}>
                 <legend style={{ ...labelStyle, marginBottom: 8 }}>Default theme</legend>
                 <div className="flex gap-2" role="radiogroup" aria-label="Default theme">
@@ -309,6 +321,10 @@ export function SetupWizardDialog({
                 />
               )}
               <SummaryRow label="Design system name" value={form.name.trim() || DEFAULT_WORKSPACE_NAME} />
+              <div className="flex items-baseline justify-between gap-4">
+                <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)" }}>Design system icon</span>
+                <BrandMark icon={isBrandIconId(form.icon) ? form.icon : DEFAULT_BRAND_ICON} />
+              </div>
               <SummaryRow label="Default theme" value={form.theme === "system" ? "System" : form.theme === "dark" ? "Dark" : "Light"} />
               <SummaryRow label="After finishing" value={form.openFigmaImport ? "Open Overview, then Figma Import" : "Open Overview"} />
               <div>

@@ -5,8 +5,10 @@ import { useEditMode } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { FigmaImportDialog } from "./FigmaImportDialog";
 import { SearchField } from "./ComponentSearch";
-import { FIGMA_IMPORT_AFTER_SETUP_KEY, readSessionFlag, workspaceNameFromEdits, writeSessionFlag } from "../lib/workspaceSetup";
+import { FIGMA_IMPORT_AFTER_SETUP_KEY, readSessionFlag, writeSessionFlag } from "../lib/workspaceSetup";
 import { VersionBadge } from "./VersionBadge";
+import { useSiteSettings } from "../contexts/SiteSettingsContext";
+import { BrandMark } from "./BrandMark";
 
 interface TopBarProps {
   onMobileMenuToggle: () => void;
@@ -19,10 +21,8 @@ interface TopBarProps {
 export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, menuButtonRef }: TopBarProps) {
   const slimMobile = sectionLabel !== undefined;
   const [importOpen, setImportOpen] = useState(false);
-  const { isEditing, setIsEditing, getContent } = useEditMode();
-  const workspaceName = workspaceNameFromEdits({
-    "workspace-name": getContent("workspace-name", ""),
-  });
+  const { isEditing, setIsEditing } = useEditMode();
+  const { branding } = useSiteSettings();
   const { session, profile, canEdit, isAdmin: isAdminUser, signOut } = useAuth();
   const location = useLocation();
   const isAdmin = location.pathname.startsWith("/admin");
@@ -76,19 +76,12 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
         className={`flex items-center gap-2.5 shrink-0 no-underline ${slimMobile ? "max-md:min-h-11" : ""}`}
         style={{ color: "var(--foreground)" }}
       >
-        <div
-          className="w-7 h-7 flex items-center justify-center"
-          style={{ background: "var(--primary)", borderRadius: "var(--radius)" }}
+        <BrandMark icon={branding.icon} />
+        <span
+          data-brand-name=""
+          style={{ fontFamily: "var(--font-sans)", fontWeight: 600, fontSize: "0.9375rem", letterSpacing: "-0.01em" }}
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <rect x="2" y="2" width="5" height="5" fill="var(--primary-foreground)" />
-            <rect x="9" y="2" width="5" height="5" fill="var(--primary-foreground)" fillOpacity="0.7" />
-            <rect x="2" y="9" width="5" height="5" fill="var(--primary-foreground)" fillOpacity="0.7" />
-            <rect x="9" y="9" width="5" height="5" fill="var(--primary-foreground)" />
-          </svg>
-        </div>
-        <span style={{ fontFamily: "var(--font-sans)", fontWeight: 600, fontSize: "0.9375rem", letterSpacing: "-0.01em" }}>
-          {workspaceName}
+          {branding.name}
         </span>
       </Link>
 

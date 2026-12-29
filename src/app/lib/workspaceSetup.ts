@@ -50,6 +50,7 @@ export interface SetupFormState {
   step: SetupStep;
   template: SetupTemplate;
   name: string;
+  icon: string;
   theme: ThemeChoice;
   openFigmaImport: boolean;
   includeComponentScaffold: boolean;
@@ -61,6 +62,7 @@ export interface SetupFinishResult {
   theme: ThemeChoice;
   openFigmaImport: boolean;
   overviewPath: string;
+  branding: { name: string; icon: string };
 }
 
 export interface NavSystem {
@@ -124,6 +126,7 @@ export function defaultSetupForm(): SetupFormState {
     step: 1,
     template: "starter",
     name: DEFAULT_WORKSPACE_NAME,
+    icon: "default",
     theme: "system",
     openFigmaImport: false,
     includeComponentScaffold: false,
@@ -302,6 +305,10 @@ export function finishSetup(input: {
     theme: parseThemeChoice(input.form.theme),
     openFigmaImport: input.form.openFigmaImport === true,
     overviewPath: "/",
+    branding: {
+      name: input.form.name.trim() || DEFAULT_WORKSPACE_NAME,
+      icon: input.form.icon || "default",
+    },
   };
 }
 

@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, R
 import {
   aiAssistStatus as fetchAiAssistStatus,
   loadAiAssistSettings,
+  loadDocState,
   loadSiteSetting,
   saveAiAssistSettings,
   saveSiteSetting,
@@ -13,6 +14,17 @@ import {
   type AiAssistSettings,
   type AiAssistStatus,
 } from "../lib/aiAssist";
+import {
+  BRANDING_KEY,
+  DEFAULT_BRANDING,
+  legacyWorkspaceName,
+  parseBranding,
+  readBrandingCache,
+  resolveBranding,
+  serializeBranding,
+  writeBrandingCache,
+  type Branding,
+} from "../lib/branding";
 import { resolveStorybookOrigin } from "../lib/storybook";
 import { isSupabaseConfigured } from "../lib/supabase";
 
@@ -28,6 +40,10 @@ interface SiteSettingsValue {
   aiAssistStatus: AiAssistStatus;
   saveAiAssist: (settings: AiAssistSettings) => Promise<void>;
   refreshAiAssistStatus: () => Promise<void>;
+  /** Resolved name and icon. Always a usable default, including while loading. */
+  branding: Branding;
+  brandingLoaded: boolean;
+  saveBranding: (branding: Branding) => Promise<void>;
 }
 
 const dormantStatus: AiAssistStatus = {
@@ -47,15 +63,44 @@ export const SiteSettingsContext = createContext<SiteSettingsValue>({
   aiAssistStatus: dormantStatus,
   saveAiAssist: async () => {},
   refreshAiAssistStatus: async () => {},
+  branding: DEFAULT_BRANDING,
+  brandingLoaded: false,
+  saveBranding: async () => {},
 });
 
 let storybookUrlRequest: Promise<string | null> | null = null;
+let brandingRequest: Promise<Branding> | null = null;
 
 function readStorybookUrl(): Promise<string | null> {
   if (!storybookUrlRequest) {
     storybookUrlRequest = loadSiteSetting(STORYBOOK_URL_KEY);
   }
   return storybookUrlRequest;
+}
+
+export async function loadResolvedBranding(): Promise<Branding> {
+  try {
+    const raw = await loadSiteSetting(BRANDING_KEY);
+    const stored = parseBranding(raw);
+    if (stored) return resolveBranding({ stored });
+    let legacyName: string | null = null;
+    try {
+      const doc = await loadDocState();
+      legacyName = legacyWorkspaceName(doc.edits);
+    } catch {
+      legacyName = null;
+    }
+    return resolveBranding({ stored: null, legacyName });
+  } catch {
+    return resolveBranding({});
+  }
+}
+
+function readBranding(): Promise<Branding> {
+  if (!brandingRequest) {
+    brandingRequest = loadResolvedBranding();
+  }
+  return brandingRequest;
 }
 
 function statusFromSettings(settings: AiAssistSettings, configured = false): AiAssistStatus {
@@ -68,11 +113,17 @@ function statusFromSettings(settings: AiAssistSettings, configured = false): AiA
   };
 }
 
+function initialBranding(): Branding {
+  return readBrandingCache() ?? DEFAULT_BRANDING;
+}
+
 export function SiteSettingsProvider({ children }: { children: ReactNode }) {
   const [storybookUrl, setStorybookUrl] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [aiAssist, setAiAssist] = useState<AiAssistSettings>(DEFAULT_AI_ASSIST_SETTINGS);
   const [assistStatus, setAssistStatus] = useState<AiAssistStatus>(dormantStatus);
+  const [branding, setBranding] = useState<Branding>(initialBranding);
+  const [brandingLoaded, setBrandingLoaded] = useState(!isSupabaseConfigured);
 
   const refreshAiAssistStatus = useCallback(async () => {
     const settings = await loadAiAssistSettings();
@@ -108,6 +159,28 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshAiAssistStatus]);
 
+  useEffect(() => {
+    let cancelled = false;
+    if (!isSupabaseConfigured) {
+      setBranding(current => current ?? DEFAULT_BRANDING);
+      setBrandingLoaded(true);
+      return;
+    }
+    readBranding().then(value => {
+      if (cancelled) return;
+      setBranding(value);
+      writeBrandingCache(value);
+      setBrandingLoaded(true);
+    }).catch(() => {
+      if (cancelled) return;
+      setBranding(current => current ?? DEFAULT_BRANDING);
+      setBrandingLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const saveStorybookUrl = useCallback(async (value: string | null) => {
     await saveSiteSetting(STORYBOOK_URL_KEY, value);
     storybookUrlRequest = Promise.resolve(value);
@@ -120,6 +193,15 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
     setAiAssist(settings);
     await refreshAiAssistStatus();
   }, [refreshAiAssistStatus]);
+
+  const saveBranding = useCallback(async (next: Branding) => {
+    const resolved = resolveBranding({ stored: next });
+    await saveSiteSetting(BRANDING_KEY, serializeBranding(resolved));
+    brandingRequest = Promise.resolve(resolved);
+    setBranding(resolved);
+    writeBrandingCache(resolved);
+    setBrandingLoaded(true);
+  }, []);
 
   const resolvedOrigin = useMemo(
     () => resolveStorybookOrigin(storybookUrl),
@@ -136,8 +218,11 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
       aiAssistStatus: assistStatus,
       saveAiAssist,
       refreshAiAssistStatus,
+      branding,
+      brandingLoaded,
+      saveBranding,
     }),
-    [storybookUrl, resolvedOrigin, loaded, saveStorybookUrl, aiAssist, assistStatus, saveAiAssist, refreshAiAssistStatus],
+    [storybookUrl, resolvedOrigin, loaded, saveStorybookUrl, aiAssist, assistStatus, saveAiAssist, refreshAiAssistStatus, branding, brandingLoaded, saveBranding],
   );
 
   return (

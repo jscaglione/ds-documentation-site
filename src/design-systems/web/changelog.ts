@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.22.0",
+    date: "Dec 29, 2026",
+    tag: "minor",
+    summary: "Admins can set the design system name and icon shown in the header, browser tab, and favicon.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Settings includes a branding section where admins set the design system name and pick an icon from the Lucide set the docs already use.",
+          "The setup wizard saves the same name and icon, so first-run setup and Settings share one branding record.",
+          "Branding is stored in site settings under branding. Visitors can read it, and only admins can change it.",
+          "The header, browser tab title, and favicon use the saved name and icon. When nothing is set or loading fails, the site keeps the current DS Docs name and default mark.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.21.3",
     date: "Dec 29, 2026",
     tag: "patch",
