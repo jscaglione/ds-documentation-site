@@ -1,5 +1,6 @@
 import type { NavSection } from "../components/nav-data";
 import { DRAFT_TITLE_FALLBACK, draftEditKeys, navLabelId, navSectionId } from "./docEdits";
+import { buildSidebarTree, pagePath, type NavOrder } from "./navOrder";
 
 export interface AddedNavRef {
   id: string;
@@ -152,25 +153,34 @@ export function pageNeighbors(
   read: LabelReader,
   addedNavItems: AddedNavRef[] = [],
   segmentId?: string,
+  order?: NavOrder,
 ): PageNeighbors {
-  const allItems = nav.flatMap(section => {
-    const items = section.items.map(item => ({
-      label: item.label,
-      path: item.path,
-      editId: navLabelId(item.path),
-    }));
-    const sectionKey = segmentId ? `${segmentId}:${section.title}` : "";
-    for (const added of addedNavItems) {
-      if (sectionKey && added.sectionKey !== sectionKey) continue;
-      if (!sectionKey && !added.sectionKey.endsWith(`:${section.title}`)) continue;
-      items.push({
-        label: DRAFT_TITLE_FALLBACK,
-        path: `/drafts/${added.id}`,
-        editId: draftEditKeys(added.id).title,
-      });
-    }
-    return items;
-  });
+  const allItems = segmentId && order
+    ? buildSidebarTree({ nav, segmentId, addedNavItems, order }).flatMap(section =>
+      section.pages.map(page => ({
+        label: page.kind === "builtin" ? page.item.label : DRAFT_TITLE_FALLBACK,
+        path: pagePath(page),
+        editId: page.kind === "builtin" ? navLabelId(page.item.path) : draftEditKeys(page.id).title,
+      })),
+    )
+    : nav.flatMap(section => {
+      const items = section.items.map(item => ({
+        label: item.label,
+        path: item.path,
+        editId: navLabelId(item.path),
+      }));
+      const sectionKey = segmentId ? `${segmentId}:${section.title}` : "";
+      for (const added of addedNavItems) {
+        if (sectionKey && added.sectionKey !== sectionKey) continue;
+        if (!sectionKey && !added.sectionKey.endsWith(`:${section.title}`)) continue;
+        items.push({
+          label: DRAFT_TITLE_FALLBACK,
+          path: `/drafts/${added.id}`,
+          editId: draftEditKeys(added.id).title,
+        });
+      }
+      return items;
+    });
   const currentIdx = allItems.findIndex(item => pathMatches(item.path, pathname));
   const toCrumb = (item: { label: string; path: string; editId: string }): TrailCrumb => ({
     label: read(item.editId, item.label),

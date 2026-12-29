@@ -61,6 +61,29 @@ export function uniqueGroupTitle(base: string, existingTitles: string[]): string
   return `${normalized} ${n}`;
 }
 
+export function resolveSegmentNav(
+  nav: NavSection[],
+  segmentId: string,
+  groups: AddedNavGroup[],
+  order: { groups: Record<string, string[]> },
+): NavSection[] {
+  const merged = mergeNavWithAddedGroups(nav, segmentId, groups);
+  const saved = order.groups[segmentId];
+  if (!saved?.length) return merged;
+  const remaining = new Map(merged.map(section => [section.title, section]));
+  const ordered: NavSection[] = [];
+  for (const title of saved) {
+    const section = remaining.get(title);
+    if (!section) continue;
+    ordered.push(section);
+    remaining.delete(title);
+  }
+  for (const section of merged) {
+    if (remaining.has(section.title)) ordered.push(section);
+  }
+  return ordered;
+}
+
 export function mergeNavWithAddedGroups(
   nav: NavSection[],
   segmentId: string,

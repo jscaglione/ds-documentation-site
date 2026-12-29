@@ -1,6 +1,6 @@
-import { useState, useEffect, useRef, useLayoutEffect, CSSProperties, MutableRefObject, RefObject } from "react";
+import { useState, useEffect, useRef, useLayoutEffect, CSSProperties, MutableRefObject, RefObject, type DragEvent } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router";
-import { ChevronDown, Github, LogIn, LogOut, Menu, Settings, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, Github, GripVertical, LogIn, LogOut, Menu, Settings, X } from "lucide-react";
 import { ThemeControl } from "./ThemeControl";
 import { useSegment } from "../contexts/SegmentContext";
 import { useEditMode } from "../contexts/EditModeContext";
@@ -8,11 +8,22 @@ import { useAuth } from "../contexts/AuthContext";
 import { EditableText } from "./EditableText";
 import { navLabelId, navSectionId } from "../lib/docEdits";
 import {
-  mergeNavWithAddedGroups,
   planAddPage,
+  resolveSegmentNav,
   sectionHasVisiblePages,
 } from "../lib/addedNavGroups";
-import { planAfterHidingNavItem, planAfterRemovingDraft } from "../lib/navDeletion";
+import { hiddenNavKey, planAfterHidingNavItem, planAfterRemovingDraft } from "../lib/navDeletion";
+import {
+  emptyNavOrder,
+  moveNavGroup,
+  moveNavPage,
+  orderedSectionPages,
+  reorderNavGroup,
+  reorderNavPage,
+  visibleSidebarPages,
+  type NavMoveDirection,
+  type SidebarPage,
+} from "../lib/navOrder";
 import { useMainNavigation } from "../contexts/MainNavigationContext";
 import { SearchField } from "./ComponentSearch";
 import { NavLayout, readNavLayout, usePrefersReducedMotion } from "../hooks/useNavLayout";
@@ -72,6 +83,101 @@ function RenameInput({
         }
       }}
     />
+  );
+}
+
+function iconControlStyle(): CSSProperties {
+  return {
+    width: "16px",
+    height: "16px",
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    background: "none",
+    border: "1px solid var(--border)",
+    borderRadius: "2px",
+    cursor: "pointer",
+    flexShrink: 0,
+    color: "var(--muted-foreground)",
+    padding: 0,
+  };
+}
+
+function MoveButtons({
+  label,
+  disableUp,
+  disableDown,
+  onMove,
+}: {
+  label: string;
+  disableUp: boolean;
+  disableDown: boolean;
+  onMove: (direction: NavMoveDirection) => void;
+}) {
+  return (
+    <>
+      <button
+        type="button"
+        title={`Move ${label} up`}
+        aria-label={`Move ${label} up`}
+        disabled={disableUp}
+        onClick={event => {
+          event.stopPropagation();
+          if (!disableUp) onMove("up");
+        }}
+        style={{ ...iconControlStyle(), opacity: disableUp ? 0.35 : 1, cursor: disableUp ? "default" : "pointer" }}
+      >
+        <ArrowUp size={10} />
+      </button>
+      <button
+        type="button"
+        title={`Move ${label} down`}
+        aria-label={`Move ${label} down`}
+        disabled={disableDown}
+        onClick={event => {
+          event.stopPropagation();
+          if (!disableDown) onMove("down");
+        }}
+        style={{ ...iconControlStyle(), opacity: disableDown ? 0.35 : 1, cursor: disableDown ? "default" : "pointer" }}
+      >
+        <ArrowDown size={10} />
+      </button>
+    </>
+  );
+}
+
+function DragHandle({
+  label,
+  onDragStart,
+}: {
+  label: string;
+  onDragStart: (event: DragEvent<HTMLSpanElement>) => void;
+}) {
+  return (
+    <span
+      draggable
+      title={`Drag to reorder ${label}`}
+      aria-label={`Drag to reorder ${label}`}
+      onClick={event => event.stopPropagation()}
+      onDragStart={event => {
+        event.stopPropagation();
+        onDragStart(event);
+      }}
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: "14px",
+        flexShrink: 0,
+        cursor: "grab",
+        color: "var(--muted-foreground)",
+        touchAction: "none",
+        userSelect: "none",
+        WebkitUserSelect: "none",
+      }}
+    >
+      <GripVertical size={12} />
+    </span>
   );
 }
 
@@ -217,8 +323,10 @@ export function Sidebar({
     hiddenNavItems, hideNavItem,
     addedNavItems, addNavItem, removeAddedNavItem,
     addedNavGroups, addNavGroup, removeNavGroup,
+    navOrder, setNavOrder,
   } = useEditMode();
-  const effectiveNav = mergeNavWithAddedGroups(activeSegment.nav, activeSegment.id, addedNavGroups ?? []);
+  const order = navOrder ?? emptyNavOrder();
+  const effectiveNav = resolveSegmentNav(activeSegment.nav, activeSegment.id, addedNavGroups ?? [], order);
   const hasVisiblePages = sectionHasVisiblePages({
     segmentId: activeSegment.id,
     nav: effectiveNav,
@@ -229,6 +337,8 @@ export function Sidebar({
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   // edit id of the item currently being renamed (double-click to rename)
   const [renamingEditId, setRenamingEditId] = useState<string | null>(null);
+  const [reorderStatus, setReorderStatus] = useState("");
+  const dragRef = useRef<{ kind: "group"; title: string } | { kind: "page"; title: string; ref: string } | null>(null);
 
   useEffect(() => { setCollapsed({}); setRenamingEditId(null); }, [activeSegment.id]);
 
@@ -257,6 +367,8 @@ export function Sidebar({
     const plan = planAfterHidingNavItem(location.pathname, activeSegment.id, path, {
       hiddenNavItems,
       addedNavItems,
+      addedNavGroups,
+      navOrder: order,
       activeSegmentId: activeSegment.id,
     });
     hideNavItem(activeSegment.id, path);
@@ -267,10 +379,72 @@ export function Sidebar({
     const plan = planAfterRemovingDraft(location.pathname, id, {
       hiddenNavItems,
       addedNavItems,
+      addedNavGroups,
+      navOrder: order,
       activeSegmentId: activeSegment.id,
     });
     removeAddedNavItem(id);
     if (plan) navigate(plan.to, { replace: plan.replace });
+  }
+
+  function announceReorder(message: string) {
+    setReorderStatus("");
+    window.setTimeout(() => setReorderStatus(message), 20);
+  }
+
+  function groupTitles() {
+    return effectiveNav.map(section => section.title);
+  }
+
+  function pageRefs(sectionTitle: string) {
+    const section = effectiveNav.find(entry => entry.title === sectionTitle);
+    if (!section) return [];
+    return orderedSectionPages(activeSegment.id, section, addedNavItems, order).map(page => page.ref);
+  }
+
+  function hiddenPageRefs(sectionTitle: string) {
+    const section = effectiveNav.find(entry => entry.title === sectionTitle);
+    if (!section) return [];
+    return orderedSectionPages(activeSegment.id, section, addedNavItems, order)
+      .filter(page => page.kind === "builtin" && hiddenNavItems.has(hiddenNavKey(activeSegment.id, page.item.path)))
+      .map(page => page.ref);
+  }
+
+  function moveGroup(title: string, direction: NavMoveDirection) {
+    const titles = groupTitles();
+    const next = moveNavGroup(order, activeSegment.id, titles, title, direction);
+    setNavOrder?.(next);
+    announceReorder(`Moved ${title} ${direction}`);
+  }
+
+  function movePage(sectionTitle: string, ref: string, label: string, direction: NavMoveDirection) {
+    const next = moveNavPage(
+      order,
+      activeSegment.id,
+      sectionTitle,
+      pageRefs(sectionTitle),
+      ref,
+      direction,
+      hiddenPageRefs(sectionTitle),
+    );
+    setNavOrder?.(next);
+    announceReorder(`Moved ${label} ${direction}`);
+  }
+
+  function dropGroup(targetTitle: string) {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag || drag.kind !== "group" || drag.title === targetTitle) return;
+    setNavOrder?.(reorderNavGroup(order, activeSegment.id, groupTitles(), drag.title, targetTitle));
+    announceReorder(`Moved ${drag.title}`);
+  }
+
+  function dropPage(sectionTitle: string, targetRef: string) {
+    const drag = dragRef.current;
+    dragRef.current = null;
+    if (!drag || drag.kind !== "page" || drag.title !== sectionTitle || drag.ref === targetRef) return;
+    setNavOrder?.(reorderNavPage(order, activeSegment.id, sectionTitle, pageRefs(sectionTitle), drag.ref, targetRef));
+    announceReorder("Moved page");
   }
 
   const accentColor = activeSegment.color;
@@ -588,26 +762,56 @@ export function Sidebar({
             </div>
           )}
 
-          {effectiveNav.map((section) => {
-            const isOpen = !collapsed[section.title];
-            const sectionKey = `${activeSegment.id}:${section.title}`;
-            const sectionEditId = navSectionId(activeSegment.id, section.title);
+          {isEditing && (
+            <p
+              role="status"
+              aria-live="polite"
+              style={{
+                position: "absolute",
+                width: 1,
+                height: 1,
+                overflow: "hidden",
+                clipPath: "inset(50%)",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {reorderStatus}
+            </p>
+          )}
 
-            // Filter out hidden items for this section
-            const visibleItems = section.items.filter(
-              item => !hiddenNavItems.has(`${activeSegment.id}:${item.path}`)
-            );
-            const sectionAddedItems = addedNavItems.filter(
-              item => item.sectionKey === sectionKey
+          {effectiveNav.map((section, groupIndex) => {
+            const isOpen = !collapsed[section.title];
+            const sectionEditId = navSectionId(activeSegment.id, section.title);
+            const orderedPages = orderedSectionPages(activeSegment.id, section, addedNavItems, order);
+            const visiblePages = visibleSidebarPages(
+              orderedPages,
+              page => page.kind === "builtin" && hiddenNavItems.has(hiddenNavKey(activeSegment.id, page.item.path)),
             );
             const addedGroup = (addedNavGroups ?? []).some(
               group => group.segmentId === activeSegment.id && group.title === section.title,
             );
-            if (!isEditing && visibleItems.length === 0 && sectionAddedItems.length === 0) return null;
-            const active = isSectionActive(visibleItems);
+            if (!isEditing && visiblePages.length === 0) return null;
+            const active = isSectionActive(
+              visiblePages
+                .filter((page): page is Extract<SidebarPage, { kind: "builtin" }> => page.kind === "builtin")
+                .map(page => page.item),
+            );
+            const groupLabel = getContent(sectionEditId, section.title);
 
             return (
-              <div key={section.title} className="mb-1">
+              <div
+                key={section.title}
+                className="mb-1"
+                onDragOver={event => {
+                  if (!isEditing) return;
+                  event.preventDefault();
+                }}
+                onDrop={event => {
+                  if (!isEditing) return;
+                  event.preventDefault();
+                  dropGroup(section.title);
+                }}
+              >
                 <button
                   onClick={() => toggleSection(section.title)}
                   className="w-full flex items-center justify-between px-2.5 h-7 mb-0.5 transition-colors duration-100"
@@ -615,37 +819,57 @@ export function Sidebar({
                   onMouseEnter={e => (e.currentTarget.style.background = "var(--sidebar-accent)")}
                   onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
                 >
-                  {isEditing ? (
-                    <EditableText
-                      id={sectionEditId}
-                      as="span"
-                      style={{
-                        fontFamily: "var(--font-sans)",
-                        fontSize: "0.6875rem",
-                        fontWeight: 600,
-                        textTransform: "uppercase",
-                        letterSpacing: "0.07em",
-                        color: active ? accentColor : "var(--muted-foreground)",
-                      }}
-                    >
-                      {section.title}
-                    </EditableText>
-                  ) : (
-                    <span
-                      style={{
-                        fontFamily: "var(--font-sans)",
-                        fontSize: "0.6875rem",
-                        fontWeight: 600,
-                        textTransform: "uppercase",
-                        letterSpacing: "0.07em",
-                        color: active ? accentColor : "var(--muted-foreground)",
-                      }}
-                    >
-                      {getContent(sectionEditId, section.title)}
-                    </span>
-                  )}
+                  <span className="flex items-center gap-1 min-w-0">
+                    {isEditing && (
+                      <DragHandle
+                        label={groupLabel}
+                        onDragStart={event => {
+                          dragRef.current = { kind: "group", title: section.title };
+                          event.dataTransfer.effectAllowed = "move";
+                          event.dataTransfer.setData("text/plain", section.title);
+                        }}
+                      />
+                    )}
+                    {isEditing ? (
+                      <EditableText
+                        id={sectionEditId}
+                        as="span"
+                        style={{
+                          fontFamily: "var(--font-sans)",
+                          fontSize: "0.6875rem",
+                          fontWeight: 600,
+                          textTransform: "uppercase",
+                          letterSpacing: "0.07em",
+                          color: active ? accentColor : "var(--muted-foreground)",
+                        }}
+                      >
+                        {section.title}
+                      </EditableText>
+                    ) : (
+                      <span
+                        style={{
+                          fontFamily: "var(--font-sans)",
+                          fontSize: "0.6875rem",
+                          fontWeight: 600,
+                          textTransform: "uppercase",
+                          letterSpacing: "0.07em",
+                          color: active ? accentColor : "var(--muted-foreground)",
+                        }}
+                      >
+                        {groupLabel}
+                      </span>
+                    )}
+                  </span>
                   <span className="flex items-center gap-1">
-                    {isEditing && addedGroup && visibleItems.length === 0 && sectionAddedItems.length === 0 && (
+                    {isEditing && (
+                      <MoveButtons
+                        label={groupLabel}
+                        disableUp={groupIndex === 0}
+                        disableDown={groupIndex === effectiveNav.length - 1}
+                        onMove={direction => moveGroup(section.title, direction)}
+                      />
+                    )}
+                    {isEditing && addedGroup && visiblePages.length === 0 && (
                       <DeleteButton
                         onClick={() => removeNavGroup?.(activeSegment.id, section.title)}
                         title="Remove this group"
@@ -665,15 +889,25 @@ export function Sidebar({
 
                 {isOpen && (
                   <ul className="mb-1">
-                    {/* Existing items (filtered by hidden) */}
-                    {visibleItems.map((item) => {
-                      const itemActive = isItemActive(item.path);
-                      const labelEditId = navLabelId(item.path);
+                    {visiblePages.map((page, pageIndex) => {
+                      const path = page.kind === "builtin" ? page.item.path : `/drafts/${page.id}`;
+                      const labelEditId = page.kind === "builtin" ? navLabelId(page.item.path) : `nav-label-added-${page.id}`;
+                      const fallbackLabel = page.kind === "builtin" ? page.item.label : "New page";
+                      const label = getContent(labelEditId, fallbackLabel);
+                      const itemActive = page.kind === "builtin" ? isItemActive(path) : location.pathname === path;
                       const isRenaming = isEditing && renamingEditId === labelEditId;
 
                       if (isEditing) {
                         return (
-                          <li key={item.path}>
+                          <li
+                            key={page.ref}
+                            onDragOver={event => event.preventDefault()}
+                            onDrop={event => {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              dropPage(section.title, page.ref);
+                            }}
+                          >
                             <div
                               className="flex items-center gap-1 h-8 w-full cursor-pointer select-none"
                               style={{
@@ -686,7 +920,7 @@ export function Sidebar({
                                 borderLeft: itemActive ? `2px solid ${accentColor}` : "2px solid transparent",
                                 transition: "background 0.1s",
                               }}
-                              onClick={() => navigate(item.path)}
+                              onClick={() => navigate(path)}
                               onMouseEnter={e => {
                                 if (!itemActive)
                                   (e.currentTarget as HTMLElement).style.background = "var(--sidebar-accent)";
@@ -696,9 +930,19 @@ export function Sidebar({
                                   (e.currentTarget as HTMLElement).style.background = "transparent";
                               }}
                             >
+                              {!isRenaming && (
+                                <DragHandle
+                                  label={label}
+                                  onDragStart={event => {
+                                    dragRef.current = { kind: "page", title: section.title, ref: page.ref };
+                                    event.dataTransfer.effectAllowed = "move";
+                                    event.dataTransfer.setData("text/plain", page.ref);
+                                  }}
+                                />
+                              )}
                               {isRenaming ? (
                                 <RenameInput
-                                  initialValue={getContent(labelEditId, item.label)}
+                                  initialValue={label}
                                   onCommit={(text) => {
                                     setContent(labelEditId, text);
                                     setRenamingEditId(null);
@@ -722,138 +966,22 @@ export function Sidebar({
                                   }}
                                   title="Double-click to rename"
                                 >
-                                  {getContent(labelEditId, item.label)}
-                                </span>
-                              )}
-                              {!isRenaming && (
-                                <DeleteButton
-                                  onClick={() => hideBuiltInPage(item.path)}
-                                  title="Remove from sidebar"
-                                />
-                              )}
-                            </div>
-                          </li>
-                        );
-                      }
-
-                      return (
-                        <li key={item.path}>
-                          <NavLink
-                            to={item.path}
-                            end={item.path === "/"}
-                            onClick={onClose}
-                            className="flex items-center gap-2 px-2.5 h-8 w-full no-underline transition-colors duration-100"
-                            style={({ isActive }) => ({
-                              fontFamily: "var(--font-sans)",
-                              fontSize: "0.8125rem",
-                              fontWeight: isActive ? 500 : 400,
-                              color: isActive ? accentColor : "var(--sidebar-foreground)",
-                              background: isActive
-                                ? `color-mix(in srgb, ${accentColor} 8%, transparent)`
-                                : "transparent",
-                              borderRadius: "var(--radius)",
-                              borderLeft: isActive ? `2px solid ${accentColor}` : "2px solid transparent",
-                              paddingLeft: "10px",
-                            })}
-                            onMouseEnter={e => {
-                              if (!e.currentTarget.classList.contains("active"))
-                                e.currentTarget.style.background = "var(--sidebar-accent)";
-                            }}
-                            onMouseLeave={e => {
-                              if (!e.currentTarget.classList.contains("active"))
-                                e.currentTarget.style.background = "transparent";
-                            }}
-                          >
-                            {getContent(labelEditId, item.label)}
-                            {item.badge && (
-                              <span
-                                className="ml-auto px-1.5 py-px"
-                                style={{
-                                  fontFamily: "var(--font-mono)",
-                                  fontSize: "0.5625rem",
-                                  fontWeight: 500,
-                                  textTransform: "uppercase",
-                                  letterSpacing: "0.05em",
-                                  background: accentColor,
-                                  color: "#fff",
-                                  borderRadius: "var(--radius)",
-                                }}
-                              >
-                                {item.badge}
-                              </span>
-                            )}
-                          </NavLink>
-                        </li>
-                      );
-                    })}
-
-                    {/* Added items for this section */}
-                    {sectionAddedItems.map((addedItem) => {
-                      const labelEditId = `nav-label-added-${addedItem.id}`;
-                      const label = getContent(labelEditId, "New page");
-                      const draftPath = `/drafts/${addedItem.id}`;
-                      const draftActive = location.pathname === draftPath;
-                      const isRenaming = isEditing && renamingEditId === labelEditId;
-
-                      if (isEditing) {
-                        return (
-                          <li key={addedItem.id}>
-                            <div
-                              className="flex items-center gap-1 h-8 w-full cursor-pointer select-none"
-                              style={{
-                                paddingLeft: "10px",
-                                paddingRight: "6px",
-                                borderRadius: "var(--radius)",
-                                background: draftActive
-                                  ? `color-mix(in srgb, ${accentColor} 8%, transparent)`
-                                  : "transparent",
-                                borderLeft: draftActive ? `2px solid ${accentColor}` : "2px solid transparent",
-                                transition: "background 0.1s",
-                              }}
-                              onClick={() => navigate(draftPath)}
-                              onMouseEnter={e => {
-                                if (!draftActive)
-                                  (e.currentTarget as HTMLElement).style.background = "var(--sidebar-accent)";
-                              }}
-                              onMouseLeave={e => {
-                                if (!draftActive)
-                                  (e.currentTarget as HTMLElement).style.background = "transparent";
-                              }}
-                            >
-                              {isRenaming ? (
-                                <RenameInput
-                                  initialValue={label}
-                                  onCommit={(text) => {
-                                    setContent(labelEditId, text);
-                                    setRenamingEditId(null);
-                                  }}
-                                />
-                              ) : (
-                                <span
-                                  style={{
-                                    flex: 1,
-                                    fontFamily: "var(--font-sans)",
-                                    fontSize: "0.8125rem",
-                                    fontWeight: draftActive ? 500 : 400,
-                                    color: draftActive ? accentColor : "var(--sidebar-foreground)",
-                                    overflow: "hidden",
-                                    textOverflow: "ellipsis",
-                                    whiteSpace: "nowrap",
-                                  }}
-                                  onDoubleClick={e => {
-                                    e.stopPropagation();
-                                    setRenamingEditId(labelEditId);
-                                  }}
-                                  title="Double-click to rename"
-                                >
                                   {label}
                                 </span>
                               )}
                               {!isRenaming && (
-                                <DeleteButton
-                                  onClick={() => removeDraftPage(addedItem.id)}
-                                  title="Remove this page"
-                                />
+                                <>
+                                  <MoveButtons
+                                    label={label}
+                                    disableUp={pageIndex === 0}
+                                    disableDown={pageIndex === visiblePages.length - 1}
+                                    onMove={direction => movePage(section.title, page.ref, label, direction)}
+                                  />
+                                  <DeleteButton
+                                    onClick={() => page.kind === "builtin" ? hideBuiltInPage(page.item.path) : removeDraftPage(page.id)}
+                                    title={page.kind === "builtin" ? "Remove from sidebar" : "Remove this page"}
+                                  />
+                                </>
                               )}
                             </div>
                           </li>
@@ -861,9 +989,10 @@ export function Sidebar({
                       }
 
                       return (
-                        <li key={addedItem.id}>
+                        <li key={page.ref}>
                           <NavLink
-                            to={draftPath}
+                            to={path}
+                            end={path === "/"}
                             onClick={onClose}
                             className="flex items-center gap-2 px-2.5 h-8 w-full no-underline transition-colors duration-100"
                             style={({ isActive }) => ({
@@ -888,6 +1017,23 @@ export function Sidebar({
                             }}
                           >
                             {label}
+                            {page.kind === "builtin" && page.item.badge && (
+                              <span
+                                className="ml-auto px-1.5 py-px"
+                                style={{
+                                  fontFamily: "var(--font-mono)",
+                                  fontSize: "0.5625rem",
+                                  fontWeight: 500,
+                                  textTransform: "uppercase",
+                                  letterSpacing: "0.05em",
+                                  background: accentColor,
+                                  color: "#fff",
+                                  borderRadius: "var(--radius)",
+                                }}
+                              >
+                                {page.item.badge}
+                              </span>
+                            )}
                           </NavLink>
                         </li>
                       );

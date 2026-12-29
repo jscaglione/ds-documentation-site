@@ -13,7 +13,8 @@ import { FigmaEmbedSection } from "./FigmaEmbedSection";
 import { BreadcrumbNav, PageNavigation } from "./DocTrail";
 import { useNavLayout } from "../hooks/useNavLayout";
 import { sectionLabelForPath } from "../lib/navTrail";
-import { addedNavGroupsFromEdits, mergeNavWithAddedGroups } from "../lib/addedNavGroups";
+import { addedNavGroupsFromEdits, resolveSegmentNav } from "../lib/addedNavGroups";
+import { navOrderFromEdits } from "../lib/navOrder";
 import { useUnavailableNavRedirect } from "../hooks/useUnavailableNavRedirect";
 import { useMainNavigationRedirect } from "../hooks/useMainNavigationRedirect";
 import { useMainNavigation } from "../contexts/MainNavigationContext";
@@ -35,10 +36,11 @@ function LayoutInner() {
   const sectionLabel = sectionLabelForPath(
     location.pathname,
     activeSegment.id,
-    mergeNavWithAddedGroups(
+    resolveSegmentNav(
       activeSegment.nav,
       activeSegment.id,
       addedNavGroupsFromEdits({ "nav-added-groups": getContent("nav-added-groups", "") }),
+      navOrderFromEdits({ "nav-order": getContent("nav-order", "") }),
     ),
     addedNavItems,
     getContent,

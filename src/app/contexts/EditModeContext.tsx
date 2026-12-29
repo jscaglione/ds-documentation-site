@@ -10,6 +10,12 @@ import {
   serializeAddedNavGroups,
   type AddedNavGroup,
 } from "../lib/addedNavGroups";
+import {
+  NAV_ORDER_KEY,
+  navOrderFromEdits,
+  serializeNavOrder,
+  type NavOrder,
+} from "../lib/navOrder";
 import { isSupabaseConfigured } from "../lib/supabase";
 
 export interface AddedNavItem {
@@ -105,6 +111,8 @@ interface EditModeContextValue {
   addedNavGroups: AddedNavGroup[];
   addNavGroup: (segmentId: string, title?: string, existingTitles?: string[]) => string;
   removeNavGroup: (segmentId: string, title: string) => void;
+  navOrder: NavOrder;
+  setNavOrder: (order: NavOrder) => void;
   // Figma embeds
   figmaBlocks: FigmaBlock[];
   addFigmaBlock: (pageId: string, url: string) => string;
@@ -145,6 +153,8 @@ export const EditModeContext = createContext<EditModeContextValue>({
   addedNavGroups: [],
   addNavGroup: () => "",
   removeNavGroup: () => {},
+  navOrder: { groups: {}, pages: {} },
+  setNavOrder: () => {},
   figmaBlocks: [],
   addFigmaBlock: () => "",
   removeFigmaBlock: () => {},
@@ -250,6 +260,11 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addedNavGroups = addedNavGroupsFromEdits(edits);
+  const navOrder = navOrderFromEdits(edits);
+
+  const setNavOrder = useCallback((order: NavOrder) => {
+    setEdits(prev => ({ ...prev, [NAV_ORDER_KEY]: serializeNavOrder(order) }));
+  }, []);
 
   const addNavGroup = useCallback((segmentId: string, title?: string, existingTitles: string[] = []): string => {
     const plan = planAddGroup({
@@ -473,6 +488,7 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
         hiddenNavItems, hideNavItem,
         addedNavItems, addNavItem, removeAddedNavItem,
         addedNavGroups, addNavGroup, removeNavGroup,
+        navOrder, setNavOrder,
         figmaBlocks, addFigmaBlock, removeFigmaBlock, updateFigmaBlockHeight, updateFigmaBlock,
         storybookBlocks, addStorybookBlock, removeStorybookBlock, updateStorybookBlockHeight,
         getDocState, replaceDocState,
