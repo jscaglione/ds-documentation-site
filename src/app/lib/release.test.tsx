@@ -91,7 +91,7 @@ describe("release metadata", () => {
   it("reads the current version and date from WEB_CHANGELOG[0]", () => {
     const latest = WEB_CHANGELOG[0];
     expect(latest.version).toBe(WEB_CHANGELOG[0].version);
-    expect(latest.version).toBe("2.21.2");
+    expect(latest.version).toBe("2.21.3");
     expect(latestWebRelease()).toBe(latest);
     expect(latestWebVersion()).toBe(latest.version);
     expect(latestWebReleaseDate()).toBe(latest.date);

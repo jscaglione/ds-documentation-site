@@ -65,6 +65,8 @@ function renderSection(options: {
   editing?: boolean;
   canEdit?: boolean;
   blocks?: FigmaBlock[];
+  addedNavItems?: Array<{ id: string; sectionKey: string; path?: string; slug?: string; aliases?: string[] }>;
+  pageId?: string;
 }) {
   const host = document.createElement("div");
   document.body.appendChild(host);
@@ -75,6 +77,7 @@ function renderSection(options: {
     getContent: (_id: string, fallback: string) => fallback,
     setContent: () => {},
     figmaBlocks: options.blocks ?? [playgroundBlock],
+    addedNavItems: options.addedNavItems ?? [],
     addFigmaBlock: () => "block-1",
     removeFigmaBlock: () => {},
     updateFigmaBlock: () => {},
@@ -96,7 +99,7 @@ function renderSection(options: {
         createElement(
           EditModeContext.Provider,
           { value: editValue as never },
-          createElement(FigmaEmbedSection, { pageId: PAGE }),
+          createElement(FigmaEmbedSection, { pageId: options.pageId ?? PAGE }),
         ),
       ),
     ),
@@ -220,5 +223,52 @@ describe("FigmaEmbedSection previews", () => {
     expect(api.figmaExportPreview).not.toHaveBeenCalled();
     expect(api.figmaFetchNode).not.toHaveBeenCalled();
     expect(mounted.host.textContent).toContain("No stored preview");
+  });
+
+  it("shows a block saved under the legacy draft path on the title slug page", async () => {
+    api.loadStoredEmbedPreview.mockResolvedValue("https://cdn.example/premier.png");
+    mounted = renderSection({
+      editing: false,
+      canEdit: false,
+      pageId: "/components/premier-card",
+      addedNavItems: [{
+        id: "added-1798558872781",
+        sectionKey: "web:Components",
+        slug: "premier-card",
+        path: "/components/premier-card",
+        aliases: ["/drafts/added-1798558872781"],
+      }],
+      blocks: [{
+        ...playgroundBlock,
+        id: "figma-1798558886833",
+        pageId: "/drafts/added-1798558872781",
+        nodeName: "Premier Card",
+      }],
+    });
+    await flush();
+    expect(mounted.host.textContent).toContain("Premier Card");
+    expect(mounted.host.querySelector("img")?.getAttribute("src")).toBe("https://cdn.example/premier.png");
+  });
+
+  it("does not show a block whose added page was deleted", async () => {
+    mounted = renderSection({
+      editing: false,
+      canEdit: false,
+      pageId: "/components/premier-card",
+      addedNavItems: [{
+        id: "added-1798558872781",
+        sectionKey: "web:Components",
+        slug: "premier-card",
+        path: "/components/premier-card",
+      }],
+      blocks: [{
+        ...playgroundBlock,
+        id: "figma-1798558747971",
+        pageId: "/drafts/added-1798558651100",
+        nodeName: "Orphan Card",
+      }],
+    });
+    await flush();
+    expect(mounted.host.textContent).not.toContain("Orphan Card");
   });
 });

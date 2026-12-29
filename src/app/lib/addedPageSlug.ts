@@ -83,9 +83,61 @@ export function addedPageAliases(item: AddedPageRecord): string[] {
   return [...aliases];
 }
 
-function normalizePath(path: string): string {
+export function normalizePagePath(path: string): string {
   const trimmed = (path.split(/[?#]/)[0] || "/").replace(/\/+$/, "");
   return trimmed || "/";
+}
+
+function normalizePath(path: string): string {
+  return normalizePagePath(path);
+}
+
+/**
+ * Current slug path plus every legacy URL for an added page:
+ * `/drafts/<id>` and any earlier draft slugs kept for redirects.
+ */
+export function pageAliases(page: AddedPageRecord): string[] {
+  const aliases = new Set<string>([
+    normalizePath(addedPagePath(page)),
+    normalizePath(legacyDraftPath(page.id)),
+    ...(page.aliases ?? []).map(normalizePath),
+  ]);
+  return [...aliases];
+}
+
+/** Stable key for per-page CMS data. Added pages use their id; built-in pages keep the path. */
+export function stablePageKey(pathname: string, items: AddedPageRecord[] = []): string {
+  const item = findAddedPageByPath(items, pathname) ?? items.find(entry => entry.id === pathname);
+  return item ? item.id : normalizePath(pathname);
+}
+
+/** Keys that identify a page when reading path-keyed blocks, TOC state, or edits. */
+export function pageContentKeys(pathname: string, items: AddedPageRecord[] = []): string[] {
+  const item = findAddedPageByPath(items, pathname) ?? items.find(entry => entry.id === pathname);
+  if (!item) return [normalizePath(pathname)];
+  return [item.id, ...pageAliases(item)];
+}
+
+export function contentKeyMatchesPage(
+  storedKey: string,
+  pathname: string,
+  items: AddedPageRecord[] = [],
+): boolean {
+  const keys = new Set(pageContentKeys(pathname, items).map(key => (
+    key.startsWith("/") ? normalizePath(key) : key
+  )));
+  const candidate = storedKey.startsWith("/") ? normalizePath(storedKey) : storedKey;
+  return keys.has(candidate);
+}
+
+/**
+ * Rewrite a stored page key onto the added page's stable id.
+ * Built-in paths and keys for pages that no longer exist are left unchanged.
+ */
+export function migrateStoredPageKey(storedKey: string, items: AddedPageRecord[]): string {
+  if (items.some(item => item.id === storedKey)) return storedKey;
+  const item = findAddedPageByPath(items, storedKey);
+  return item ? item.id : storedKey;
 }
 
 function builtinPaths(systems: DesignSystem[]): Set<string> {

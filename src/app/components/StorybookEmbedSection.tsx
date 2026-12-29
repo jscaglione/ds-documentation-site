@@ -10,6 +10,7 @@ import {
   storybookIframeSrc,
   storybookOpenUrl,
 } from "../lib/storybook";
+import { contentKeyMatchesPage, stablePageKey } from "../lib/addedPageSlug";
 
 const HEIGHT_PRESETS = [
   { label: "S", value: 280 },
@@ -146,7 +147,7 @@ function StorybookFrame({ block, origin, pending = false }: { block: StorybookBl
 }
 
 function StorybookImportBar({ pageId }: { pageId: string }) {
-  const { addStorybookBlock } = useEditMode();
+  const { addStorybookBlock, addedNavItems } = useEditMode();
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [focused, setFocused] = useState(false);
@@ -161,7 +162,7 @@ function StorybookImportBar({ pageId }: { pageId: string }) {
         : "Paste a full Storybook URL (…/?path=/story/…), or ask an admin to set the Storybook URL");
       return;
     }
-    addStorybookBlock(pageId, parsed);
+    addStorybookBlock(stablePageKey(pageId, addedNavItems), parsed);
     setUrl("");
     setError("");
     setFocused(false);
@@ -228,10 +229,10 @@ function StorybookImportBar({ pageId }: { pageId: string }) {
 
 export function StorybookEmbedSection() {
   const location = useLocation();
-  const { isEditing, storybookBlocks } = useEditMode();
+  const { isEditing, storybookBlocks, addedNavItems } = useEditMode();
   const { resolvedOrigin, loaded } = useSiteSettings();
   const pageId = location.pathname;
-  const pageBlocks = storybookBlocks.filter(b => b.pageId === pageId);
+  const pageBlocks = storybookBlocks.filter(b => contentKeyMatchesPage(b.pageId, pageId, addedNavItems));
 
   if (!isComponentDocsPath(pageId)) return null;
   if (!isEditing && pageBlocks.length === 0) return null;

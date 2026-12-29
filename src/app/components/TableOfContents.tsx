@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router";
 import { useEditMode } from "../contexts/EditModeContext";
 import { EditableText } from "./EditableText";
+import { hiddenTocIdsForPage } from "../lib/pageContent";
 
 interface Heading {
   id: string;
@@ -13,7 +14,8 @@ export function TableOfContents() {
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [activeId, setActiveId] = useState<string>("");
   const location = useLocation();
-  const { isEditing, hiddenTocIds, hideTocItem, restoreAllTocItems } = useEditMode();
+  const { isEditing, hiddenTocIds, hideTocItem, restoreAllTocItems, addedNavItems } = useEditMode();
+  const pageHiddenTocIds = hiddenTocIdsForPage(hiddenTocIds, location.pathname, addedNavItems);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -64,7 +66,7 @@ export function TableOfContents() {
     return () => observer.disconnect();
   }, [headings]);
 
-  const visibleHeadings = headings.filter(h => !hiddenTocIds.has(h.id));
+  const visibleHeadings = headings.filter(h => !pageHiddenTocIds.has(h.id));
 
   if (headings.length === 0) return null;
 

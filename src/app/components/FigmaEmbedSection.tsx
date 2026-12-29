@@ -11,6 +11,7 @@ import {
   shouldExportEmbedPreview,
 } from "../lib/figma/embedPreview";
 import { figmaFileKey, figmaNodeId, isFigmaUrl } from "../lib/figma/parseFigmaUrl";
+import { contentKeyMatchesPage, stablePageKey } from "../lib/addedPageSlug";
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
@@ -1083,7 +1084,7 @@ function FigmaEmbedBlock({ block }: { block: FigmaBlock }) {
 // ─── Import bar ───────────────────────────────────────────────────────────────
 
 function FigmaImportBar({ pageId }: { pageId: string }) {
-  const { addFigmaBlock } = useEditMode();
+  const { addFigmaBlock, addedNavItems } = useEditMode();
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
   const [focused, setFocused] = useState(false);
@@ -1093,7 +1094,7 @@ function FigmaImportBar({ pageId }: { pageId: string }) {
     const trimmed = rawUrl.trim();
     if (!trimmed) { setError("Paste a Figma URL first"); return; }
     if (!isFigmaUrl(trimmed)) { setError("Needs a figma.com/design, /file, /proto, or /board URL"); return; }
-    addFigmaBlock(pageId, trimmed);
+    addFigmaBlock(stablePageKey(pageId, addedNavItems), trimmed);
     setUrl(""); setError(""); setFocused(false);
   }
 
@@ -1138,8 +1139,8 @@ function FigmaImportBar({ pageId }: { pageId: string }) {
 // ─── Public export ────────────────────────────────────────────────────────────
 
 export function FigmaEmbedSection({ pageId }: { pageId: string }) {
-  const { isEditing, figmaBlocks } = useEditMode();
-  const pageBlocks = figmaBlocks.filter(b => b.pageId === pageId);
+  const { isEditing, figmaBlocks, addedNavItems } = useEditMode();
+  const pageBlocks = figmaBlocks.filter(b => contentKeyMatchesPage(b.pageId, pageId, addedNavItems));
 
   if (!isEditing && pageBlocks.length === 0) return null;
 
