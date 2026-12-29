@@ -1,6 +1,7 @@
 import { ReactNode } from "react";
 import { Link } from "react-router";
 import { Loader2, Shield } from "lucide-react";
+import { BrandingHead } from "./BrandingHead";
 
 export const authInputStyle: React.CSSProperties = {
   width: "100%",
@@ -29,6 +30,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
       className="min-h-screen flex items-center justify-center px-6"
       style={{ background: "var(--background)" }}
     >
+      <BrandingHead />
       <div
         style={{
           width: "100%",

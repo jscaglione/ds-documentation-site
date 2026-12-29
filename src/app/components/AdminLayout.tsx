@@ -4,6 +4,7 @@ import { TopBar } from "./TopBar";
 import { EditModeProvider } from "../contexts/EditModeContext";
 import { SetupWizardHost } from "./SetupWizardHost";
 import { AccountApprovalBanner } from "./AccountApprovalBanner";
+import { BrandingHead } from "./BrandingHead";
 
 export function AdminLayout() {
   return (
@@ -20,6 +21,7 @@ function AdminLayoutInner() {
 
   return (
     <div className="min-h-screen" style={{ background: "var(--background)" }}>
+      <BrandingHead />
       <TopBar
         onMobileMenuToggle={() => setMobileMenuOpen(v => !v)}
         isMobileMenuOpen={mobileMenuOpen}

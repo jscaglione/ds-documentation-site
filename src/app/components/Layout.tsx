@@ -22,6 +22,7 @@ import { useMainNavigationRedirect } from "../hooks/useMainNavigationRedirect";
 import { useMainNavigation } from "../contexts/MainNavigationContext";
 import { SetupWizardHost } from "./SetupWizardHost";
 import { AccountApprovalBanner } from "./AccountApprovalBanner";
+import { BrandingHead } from "./BrandingHead";
 
 function LayoutInner() {
   const [navOpen, setNavOpen] = useState(false);
@@ -64,6 +65,7 @@ function LayoutInner() {
 
   return (
     <div className="min-h-screen" style={{ background: "var(--background)" }}>
+      <BrandingHead />
       {/* MARKER-MAKE-KIT-INVOKED */}
 
       {/* Top bar — 56px */}

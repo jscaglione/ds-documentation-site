@@ -2,6 +2,36 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.22.0",
+    date: "Dec 29, 2026",
+    tag: "minor",
+    summary: "Admins can set the design system name, icon, and version. The header shows that branding, and the sidebar footer shows the DS Docs app version.",
+    changes: [
+      {
+        type: "added",
+        items: [
+          "Settings includes a branding section where admins set the design system name, pick an icon from the Lucide set the docs already use, and optionally set a design system version.",
+          "The setup wizard saves the same name, icon, and version, so first-run setup and Settings share one branding record.",
+          "Branding is stored in site settings under branding. Visitors can read it, and only admins can change it.",
+          "The header, browser tab title, and favicon use the saved name and icon. When nothing is set or loading fails, the site keeps the current DS Docs name and default mark.",
+          "The header version badge shows the design system version when one is set, with a leading v shown once. The badge stays hidden when no design system version is set.",
+        ],
+      },
+      {
+        type: "changed",
+        items: [
+          "The sidebar footer shows the fixed app name DS Docs, the app version from the changelog, and the Beta pill. Branding does not change that footer label.",
+        ],
+      },
+      {
+        type: "removed",
+        items: [
+          "The GitHub icon and link are gone from the top header and from the mobile docs menu.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.21.3",
     date: "Dec 29, 2026",
     tag: "patch",

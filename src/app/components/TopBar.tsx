@@ -1,12 +1,14 @@
-import { Menu, X, Github, Eye, PencilLine, Settings, LogIn, LogOut } from "lucide-react";
+import { Menu, X, Eye, PencilLine, Settings, LogIn, LogOut } from "lucide-react";
 import { RefObject, useEffect, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { useEditMode } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { FigmaImportDialog } from "./FigmaImportDialog";
 import { SearchField } from "./ComponentSearch";
-import { FIGMA_IMPORT_AFTER_SETUP_KEY, readSessionFlag, workspaceNameFromEdits, writeSessionFlag } from "../lib/workspaceSetup";
-import { VersionBadge } from "./VersionBadge";
+import { FIGMA_IMPORT_AFTER_SETUP_KEY, readSessionFlag, writeSessionFlag } from "../lib/workspaceSetup";
+import { useSiteSettings } from "../contexts/SiteSettingsContext";
+import { BrandMark } from "./BrandMark";
+import { displayBrandVersion } from "../lib/branding";
 
 interface TopBarProps {
   onMobileMenuToggle: () => void;
@@ -19,10 +21,9 @@ interface TopBarProps {
 export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, menuButtonRef }: TopBarProps) {
   const slimMobile = sectionLabel !== undefined;
   const [importOpen, setImportOpen] = useState(false);
-  const { isEditing, setIsEditing, getContent } = useEditMode();
-  const workspaceName = workspaceNameFromEdits({
-    "workspace-name": getContent("workspace-name", ""),
-  });
+  const { isEditing, setIsEditing } = useEditMode();
+  const { branding } = useSiteSettings();
+  const designSystemVersion = displayBrandVersion(branding.version);
   const { session, profile, canEdit, isAdmin: isAdminUser, signOut } = useAuth();
   const location = useLocation();
   const isAdmin = location.pathname.startsWith("/admin");
@@ -76,19 +77,12 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
         className={`flex items-center gap-2.5 shrink-0 no-underline ${slimMobile ? "max-md:min-h-11" : ""}`}
         style={{ color: "var(--foreground)" }}
       >
-        <div
-          className="w-7 h-7 flex items-center justify-center"
-          style={{ background: "var(--primary)", borderRadius: "var(--radius)" }}
+        <BrandMark icon={branding.icon} />
+        <span
+          data-brand-name=""
+          style={{ fontFamily: "var(--font-sans)", fontWeight: 600, fontSize: "0.9375rem", letterSpacing: "-0.01em" }}
         >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <rect x="2" y="2" width="5" height="5" fill="var(--primary-foreground)" />
-            <rect x="9" y="2" width="5" height="5" fill="var(--primary-foreground)" fillOpacity="0.7" />
-            <rect x="2" y="9" width="5" height="5" fill="var(--primary-foreground)" fillOpacity="0.7" />
-            <rect x="9" y="9" width="5" height="5" fill="var(--primary-foreground)" />
-          </svg>
-        </div>
-        <span style={{ fontFamily: "var(--font-sans)", fontWeight: 600, fontSize: "0.9375rem", letterSpacing: "-0.01em" }}>
-          {workspaceName}
+          {branding.name}
         </span>
       </Link>
 
@@ -109,21 +103,24 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
         </span>
       )}
 
-      {/* Version badge */}
-      <div
-        className={`shrink-0 px-2 py-0.5 items-center gap-1.5 ${slimMobile ? "hidden md:flex" : "hidden sm:flex"}`}
-        style={{
-          background: "var(--secondary)",
-          borderRadius: "var(--radius)",
-          fontSize: "0.6875rem",
-          fontFamily: "var(--font-mono)",
-          color: "var(--muted-foreground)",
-          fontWeight: 500,
-          letterSpacing: "0.02em",
-        }}
-      >
-        <VersionBadge />
-      </div>
+      {/* Design system version — hidden when unset. App version lives in the sidebar footer. */}
+      {designSystemVersion && (
+        <div
+          data-ds-version=""
+          className="shrink-0 px-2 py-0.5 flex items-center gap-1.5"
+          style={{
+            background: "var(--secondary)",
+            borderRadius: "var(--radius)",
+            fontSize: "0.6875rem",
+            fontFamily: "var(--font-mono)",
+            color: "var(--muted-foreground)",
+            fontWeight: 500,
+            letterSpacing: "0.02em",
+          }}
+        >
+          {designSystemVersion}
+        </div>
+      )}
 
       {/* Search */}
       <div className="flex-1 max-w-md mx-auto hidden md:block">
@@ -132,7 +129,7 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
 
       {!slimMobile && <div className="flex-1 md:hidden" />}
 
-      {/* Right actions — kept off the slim phone bar; sign-in and GitHub live in the drawer. */}
+      {/* Right actions — kept off the slim phone bar; sign-in lives in the drawer. */}
       <div className={`items-center gap-2 shrink-0 ${slimMobile ? "hidden md:flex" : "flex"}`}>
 
         {/* Edit / Preview toggle — editors and admins only */}
@@ -273,21 +270,6 @@ export function TopBar({ onMobileMenuToggle, isMobileMenuOpen, sectionLabel, men
             <span className="hidden lg:inline">Sign in</span>
           </Link>
         )}
-
-        <a
-          href="https://github.com"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="w-8 h-8 flex items-center justify-center transition-colors duration-100"
-          style={{
-            color: "var(--muted-foreground)",
-            borderRadius: "var(--radius)",
-          }}
-          onMouseEnter={e => (e.currentTarget.style.background = "var(--muted)")}
-          onMouseLeave={e => (e.currentTarget.style.background = "transparent")}
-        >
-          <Github size={15} />
-        </a>
 
         {/* Mobile menu toggle — admin shell only. Docs uses the slim-bar button. */}
         {!slimMobile && (
