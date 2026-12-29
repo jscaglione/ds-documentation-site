@@ -13,6 +13,7 @@ import {
   sectionHasVisiblePages,
 } from "../lib/addedNavGroups";
 import { hiddenNavKey, planAfterHidingNavItem, planAfterRemovingDraft } from "../lib/navDeletion";
+import { addedPagePath } from "../lib/addedPageSlug";
 import {
   emptyNavOrder,
   moveNavGroup,
@@ -890,7 +891,7 @@ export function Sidebar({
                 {isOpen && (
                   <ul className="mb-1">
                     {visiblePages.map((page, pageIndex) => {
-                      const path = page.kind === "builtin" ? page.item.path : `/drafts/${page.id}`;
+                      const path = page.kind === "builtin" ? page.item.path : page.path;
                       const labelEditId = page.kind === "builtin" ? navLabelId(page.item.path) : `nav-label-added-${page.id}`;
                       const fallbackLabel = page.kind === "builtin" ? page.item.label : "New page";
                       const label = getContent(labelEditId, fallbackLabel);

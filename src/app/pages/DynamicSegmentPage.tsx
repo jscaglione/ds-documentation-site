@@ -1,5 +1,8 @@
 import { Navigate, useLocation } from "react-router";
 import { useMainNavigation } from "../contexts/MainNavigationContext";
+import { useEditMode } from "../contexts/EditModeContext";
+import { DraftPage } from "./DraftPage";
+import { findAddedPageByPath } from "../lib/addedPageSlug";
 import {
   findSystemRoute,
   matchResolvedSystem,
@@ -9,6 +12,9 @@ import {
 export function DynamicSegmentPage() {
   const location = useLocation();
   const { resolved, loaded } = useMainNavigation();
+  const { addedNavItems } = useEditMode();
+  const addedPage = findAddedPageByPath(addedNavItems, location.pathname);
+  if (addedPage) return <DraftPage pageId={addedPage.id} />;
   const redirect = redirectForMainNavigation(location.pathname, resolved);
   if (redirect && redirect !== location.pathname) {
     return <Navigate to={redirect} replace />;

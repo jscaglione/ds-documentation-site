@@ -4,6 +4,12 @@ import type { DesignSystem } from "../../design-systems/createDesignSystem";
 import type { AddedNavRef } from "./navTrail";
 import { isSidebarDraftPath } from "./navTrail";
 import { buildSidebarTree, emptyNavOrder, pagePath, type NavOrder } from "./navOrder";
+import {
+  addedPageIdFromPath,
+  addedPagePath,
+  findAddedPageByPath,
+  redirectForAddedPagePath,
+} from "./addedPageSlug";
 import { mergeNavWithAddedGroups, type AddedNavGroup } from "./addedNavGroups";
 
 /** Production is copied under this folder; React Router may or may not strip it. */
@@ -62,8 +68,10 @@ export function draftPath(id: string): string {
   return `/drafts/${id}`;
 }
 
-export function draftIdFromPath(pathname: string): string | null {
+export function draftIdFromPath(pathname: string, addedNavItems: AddedNavRef[] = []): string | null {
   const path = normalizeNavPath(pathname);
+  const fromAdded = addedPageIdFromPath(path, addedNavItems);
+  if (fromAdded) return fromAdded;
   if (!path.startsWith("/drafts/")) return null;
   const id = path.slice("/drafts/".length);
   if (!id || id.includes("/")) return null;
@@ -266,9 +274,11 @@ export function planAfterRemovingDraft(
   draftId: string,
   state: NavDeletionState,
 ): NavReplaceRedirect | null {
-  if (!currentIs(pathname, draftPath(draftId))) return null;
-  const segments = segmentsOf(state);
   const removed = state.addedNavItems.find(item => item.id === draftId);
+  const removedPath = removed ? addedPagePath(removed) : draftPath(draftId);
+  const onRemovedPage = currentIs(pathname, removedPath) || Boolean(removed && findAddedPageByPath([removed], pathname));
+  if (!onRemovedPage) return null;
+  const segments = segmentsOf(state);
   const parsed = removed ? splitSectionKey(removed.sectionKey) : null;
   const segment =
     findSegment(segments, parsed?.segmentId) ??
@@ -277,7 +287,7 @@ export function planAfterRemovingDraft(
   if (!segment) return replaceTo("/");
   const remainingAdded = state.addedNavItems.filter(item => item.id !== draftId);
   const to = survivingPathAfterRemoval({
-    removedPath: draftPath(draftId),
+    removedPath,
     sectionTitle: parsed?.title ?? "",
     segment,
     hiddenNavItems: state.hiddenNavItems,
@@ -306,7 +316,7 @@ export function planAfterRemovingSection(
   const sectionKey = `${segment.id}:${sectionTitle}`;
   const sectionPaths = [
     ...(section?.items.map(item => item.path) ?? []),
-    ...state.addedNavItems.filter(item => item.sectionKey === sectionKey).map(item => draftPath(item.id)),
+    ...state.addedNavItems.filter(item => item.sectionKey === sectionKey).map(item => addedPagePath(item)),
   ];
   if (!sectionPaths.some(path => currentIs(pathname, path))) return null;
 
@@ -324,7 +334,8 @@ export function planAfterRemovingSection(
 
 export function isUnavailableNavPath(pathname: string, state: NavDeletionState): boolean {
   const path = normalizeNavPath(pathname);
-  const draftId = draftIdFromPath(path);
+  if (findAddedPageByPath(state.addedNavItems, path)) return false;
+  const draftId = draftIdFromPath(path, state.addedNavItems);
   if (draftId) {
     return !state.addedNavItems.some(item => item.id === draftId);
   }
@@ -344,11 +355,13 @@ export function redirectForUnavailableNavPath(
   pathname: string,
   state: NavDeletionState,
 ): NavReplaceRedirect | null {
+  const aliasRedirect = redirectForAddedPagePath(pathname, state.addedNavItems);
+  if (aliasRedirect) return replaceTo(aliasRedirect);
   if (!isUnavailableNavPath(pathname, state)) return null;
 
   const path = normalizeNavPath(pathname);
   const segments = segmentsOf(state);
-  const draftId = draftIdFromPath(path);
+  const draftId = draftIdFromPath(path, state.addedNavItems);
 
   if (draftId || isSidebarDraftPath(path)) {
     const draft = state.addedNavItems.find(item => item.id === draftId);

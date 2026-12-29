@@ -1,10 +1,15 @@
 import type { NavSection } from "../components/nav-data";
 import { DRAFT_TITLE_FALLBACK, draftEditKeys, navLabelId, navSectionId } from "./docEdits";
 import { buildSidebarTree, pagePath, type NavOrder } from "./navOrder";
+import { addedPagePath, findAddedPageByPath } from "./addedPageSlug";
 
 export interface AddedNavRef {
   id: string;
   sectionKey: string;
+  slug?: string;
+  path?: string;
+  published?: boolean;
+  aliases?: string[];
 }
 
 /** `(id, fallback) => stored text`, matching `EditModeContext.getContent`. */
@@ -81,7 +86,7 @@ function locate(
     };
   }
 
-  const draft = addedNavItems.find(item => pathname === `/drafts/${item.id}`);
+  const draft = findAddedPageByPath(addedNavItems, pathname);
   if (!draft) return null;
   const parsed = splitSectionKey(draft.sectionKey);
   const ownerId = parsed?.segmentId ?? segmentId;
@@ -94,7 +99,7 @@ function locate(
     sectionTitle,
     includeSection: sectionTitle.length > 0,
     itemLabel: DRAFT_TITLE_FALLBACK,
-    itemPath: `/drafts/${draft.id}`,
+    itemPath: addedPagePath(draft),
     itemEditId: draftEditKeys(draft.id).title,
   };
 }
@@ -175,7 +180,7 @@ export function pageNeighbors(
         if (!sectionKey && !added.sectionKey.endsWith(`:${section.title}`)) continue;
         items.push({
           label: DRAFT_TITLE_FALLBACK,
-          path: `/drafts/${added.id}`,
+          path: addedPagePath(added),
           editId: draftEditKeys(added.id).title,
         });
       }

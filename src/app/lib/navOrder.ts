@@ -1,5 +1,6 @@
 import type { NavItem, NavSection } from "../components/nav-data";
 import type { AddedNavRef } from "./navTrail";
+import { addedPagePath } from "./addedPageSlug";
 
 /** Stored in `doc_state.edits` so sidebar order persists without a schema change. */
 export const NAV_ORDER_KEY = "nav-order";
@@ -15,7 +16,7 @@ export interface NavOrder {
 
 export type SidebarPage =
   | { kind: "builtin"; ref: string; item: NavItem }
-  | { kind: "draft"; ref: string; id: string; sectionKey: string };
+  | { kind: "draft"; ref: string; id: string; sectionKey: string; path: string };
 
 export interface SidebarSection {
   title: string;
@@ -134,6 +135,7 @@ export function sectionPages(
       ref: draftPageRef(added.id),
       id: added.id,
       sectionKey: added.sectionKey,
+      path: addedPagePath(added),
     });
   }
   return pages;
@@ -276,7 +278,7 @@ export function reorderNavPage(
 }
 
 export function pagePath(page: SidebarPage): string {
-  return page.kind === "builtin" ? page.item.path : `/drafts/${page.id}`;
+  return page.kind === "builtin" ? page.item.path : page.path;
 }
 
 export { EMPTY_ORDER };

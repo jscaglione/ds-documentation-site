@@ -15,6 +15,8 @@ import { useNavLayout } from "../hooks/useNavLayout";
 import { sectionLabelForPath } from "../lib/navTrail";
 import { addedNavGroupsFromEdits, resolveSegmentNav } from "../lib/addedNavGroups";
 import { navOrderFromEdits } from "../lib/navOrder";
+import { addedPagePath, findAddedPageByPath } from "../lib/addedPageSlug";
+import { DraftPage } from "../pages/DraftPage";
 import { useUnavailableNavRedirect } from "../hooks/useUnavailableNavRedirect";
 import { useMainNavigationRedirect } from "../hooks/useMainNavigationRedirect";
 import { useMainNavigation } from "../contexts/MainNavigationContext";
@@ -127,9 +129,14 @@ function LayoutInner() {
               >
                 This page is no longer in the documentation.
               </p>
-            ) : (
-              <Outlet />
-            )}
+            ) : (() => {
+              const addedPage = findAddedPageByPath(addedNavItems, location.pathname);
+              const currentPath = location.pathname.replace(/\/+$/, "") || "/";
+              if (addedPage && addedPagePath(addedPage) === currentPath) {
+                return <DraftPage pageId={addedPage.id} />;
+              }
+              return <Outlet />;
+            })()}
           </div>
 
           {/* Figma import — always available in edit mode, shown below page content */}
