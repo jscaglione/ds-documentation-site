@@ -491,15 +491,17 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
           className="flex-1 flex items-center justify-center relative border-b md:border-b-0 md:border-r"
           style={{
             minHeight: "280px",
-            background: "color-mix(in srgb,#000 3%,#fff)",
-            backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='8' height='8' fill='%23e5e5e5'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%23e5e5e5'/%3E%3C/svg%3E\")",
+            backgroundColor: "var(--muted)",
+            backgroundImage: "linear-gradient(45deg, color-mix(in srgb, var(--foreground) 8%, transparent) 25%, transparent 25%), linear-gradient(-45deg, color-mix(in srgb, var(--foreground) 8%, transparent) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, color-mix(in srgb, var(--foreground) 8%, transparent) 75%), linear-gradient(-45deg, transparent 75%, color-mix(in srgb, var(--foreground) 8%, transparent) 75%)",
+            backgroundSize: "16px 16px",
+            backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
             borderColor: "var(--border)",
           }}
         >
           {previewState.kind === "loading" && (
             <div className="flex flex-col items-center gap-3">
               <Spinner size={24} />
-              <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "rgba(0,0,0,0.35)" }}>
+              <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--foreground)" }}>
                 Loading preview…
               </span>
             </div>
@@ -508,7 +510,7 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
           {previewState.kind === "placeholder" && (
             <div className="flex flex-col items-center gap-2 px-8 text-center">
               <div style={{ opacity: 0.4 }}><FigmaIcon size={24} /></div>
-              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "rgba(0,0,0,0.45)", lineHeight: 1.5, margin: 0 }}>
+              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--foreground)", lineHeight: 1.5, margin: 0 }}>
                 No stored preview
               </p>
             </div>
@@ -525,7 +527,7 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
 
           {previewState.kind === "no-match" && (
             <div className="flex flex-col items-center gap-2 px-8 text-center">
-              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "rgba(0,0,0,0.4)", lineHeight: 1.5, margin: 0 }}>
+              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--foreground)", lineHeight: 1.5, margin: 0 }}>
                 No variant matches this combination.
               </p>
             </div>
@@ -807,9 +809,9 @@ function FetchStatePanel({ block }: { block: FigmaBlock }) {
 
   if (block.fetchState === "error") {
     return (
-      <div className="mt-3 px-4 py-3" style={{ border: "1px solid #FECACA", borderRadius: "var(--radius)", background: "#FFF5F5" }}>
+      <div className="mt-3 px-4 py-3" style={{ border: "1px solid var(--destructive)", borderRadius: "var(--radius)", background: "var(--danger-muted)" }}>
         <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "var(--danger-foreground)", margin: "0 0 4px" }}>Could not fetch component data</p>
-        <p style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "#B91C1C", margin: "0 0 8px" }}>{block.fetchError}</p>
+        <p style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--danger-foreground)", margin: "0 0 8px" }}>{block.fetchError}</p>
         {isEditing && (
           <button onClick={() => updateFigmaBlock(block.id, { fetchState: undefined })}
             style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--primary)", background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline" }}>
@@ -955,11 +957,11 @@ function AiDocSection({ block }: { block: FigmaBlock }) {
       )}
 
       {genError && (
-        <div className="px-4 py-3" style={{ border: "1px solid #FECACA", borderRadius: "var(--radius)", background: "#FFF5F5" }}>
+        <div className="px-4 py-3" style={{ border: "1px solid var(--destructive)", borderRadius: "var(--radius)", background: "var(--danger-muted)" }}>
           <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "var(--danger-foreground)", margin: "0 0 2px" }}>
             Generation failed
           </p>
-          <p style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "#B91C1C", margin: 0 }}>
+          <p style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--danger-foreground)", margin: 0 }}>
             {genError}
           </p>
         </div>
