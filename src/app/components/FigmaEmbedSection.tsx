@@ -3,9 +3,14 @@ import { Link } from "react-router";
 import { useEditMode, FigmaBlock, FigmaComponentProp, FigmaVariantSpec, FigmaTextOverlay } from "../contexts/EditModeContext";
 import { useAuth } from "../contexts/AuthContext";
 import { useSiteSettings } from "../contexts/SiteSettingsContext";
-import { aiGenerateDoc, figmaFetchNode, loadStoredThumbnailByNode } from "../lib/api";
+import { aiGenerateDoc, figmaExportPreview, figmaFetchNode, loadStoredEmbedPreview } from "../lib/api";
 import { EditableText } from "./EditableText";
-import { figmaNodeId, isFigmaUrl } from "../lib/figma/parseFigmaUrl";
+import {
+  planEmbedPreviewNodes,
+  previewExportErrorMessage,
+  shouldExportEmbedPreview,
+} from "../lib/figma/embedPreview";
+import { figmaFileKey, figmaNodeId, isFigmaUrl } from "../lib/figma/parseFigmaUrl";
 
 // ─── Constants ─────────────────────────────────────────────────────────────
 
@@ -31,8 +36,8 @@ function truncateUrl(url: string, max = 58) {
 }
 
 // ─── Figma API ───────────────────────────────────────────────────────────────
-// Visitors never call Figma. Previews use a thumbnail already stored for the
-// node. An editor may still load metadata for a block that has not been saved.
+// Visitors never call Figma or figma-proxy. They only read cached previews.
+// Editors export and cache a PNG when a preview is missing or they refresh it.
 
 async function apiFetchNodeData(url: string) {
   return figmaFetchNode(url);
@@ -221,6 +226,7 @@ type PreviewState =
   | { kind: "loading" }
   | { kind: "image"; url: string }
   | { kind: "placeholder" }
+  | { kind: "error"; message: string }
   | { kind: "no-match" };
 
 /** Shown wherever a Figma key is required but not configured. */
@@ -278,7 +284,9 @@ function BooleanToggle({ value, onChange }: { value: boolean; onChange: (v: bool
 
 function ComponentPlayground({ block }: { block: FigmaBlock }) {
   const { isEditing, removeFigmaBlock } = useEditMode();
+  const { canEdit } = useAuth();
   const nodeIdFromUrl = useMemo(() => figmaNodeId(block.url), [block.url]);
+  const fileKey = useMemo(() => figmaFileKey(block.url), [block.url]);
 
   const isComponentSet = block.nodeType === "COMPONENT_SET";
   const hasVariants = (block.variantSpecs?.length ?? 0) > 0;
@@ -306,6 +314,8 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
     return init;
   });
   const [previewState, setPreviewState] = useState<PreviewState>({ kind: "loading" });
+  const [refreshNonce, setRefreshNonce] = useState(0);
+  const previousNodeIdRef = useRef<string | null>(null);
 
   // The node ID that is currently being displayed (variant child or URL node)
   const activeNodeId = useMemo<string | null>(() => {
@@ -320,7 +330,26 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
     return nodeIdFromUrl;
   }, [selected, block.variantSpecs, block.componentProps, isComponentSet, hasVariants, nodeIdFromUrl]);
 
-  // Stored thumbnail only. Variant switches do not call Figma.
+  async function exportAndLoad(nodeIds: string[], force: boolean): Promise<string | null> {
+    if (!activeNodeId) return null;
+    const cached = force ? null : await loadStoredEmbedPreview(fileKey, activeNodeId);
+    if (!shouldExportEmbedPreview({ canEdit, cachedUrl: cached, force })) return cached;
+
+    let remaining = nodeIds;
+    for (let step = 0; remaining.length > 0 && step < 20; step += 1) {
+      const result = await figmaExportPreview({
+        url: block.url,
+        nodeIds: remaining,
+        nodeType: block.nodeType,
+        variantNodeIds: block.variantSpecs?.map(spec => spec.nodeId),
+        defaultVariantNodeId: activeNodeId,
+      });
+      remaining = result.remainingNodeIds ?? [];
+    }
+    return loadStoredEmbedPreview(fileKey, activeNodeId);
+  }
+
+  // Visitors only read Storage. Editors export on import, variant miss, or refresh.
   useEffect(() => {
     if (!activeNodeId) {
       setPreviewState({ kind: "placeholder" });
@@ -338,18 +367,62 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
       }
     }
     let cancel = false;
+    const force = refreshNonce > 0;
+    const variantSwitch = previousNodeIdRef.current !== null && previousNodeIdRef.current !== activeNodeId;
+    previousNodeIdRef.current = activeNodeId;
     setPreviewState({ kind: "loading" });
-    loadStoredThumbnailByNode(activeNodeId)
-      .then(url => {
-        if (!cancel) setPreviewState(url ? { kind: "image", url } : { kind: "placeholder" });
-      })
-      .catch(() => {
-        if (!cancel) setPreviewState({ kind: "placeholder" });
+
+    const nodeIds = force || variantSwitch
+      ? [activeNodeId]
+      : planEmbedPreviewNodes({
+        rootNodeId: nodeIdFromUrl,
+        nodeType: block.nodeType,
+        variantNodeIds: block.variantSpecs?.map(spec => spec.nodeId),
+        defaultVariantNodeId: activeNodeId,
       });
+
+    (async () => {
+      try {
+        const cached = force ? null : await loadStoredEmbedPreview(fileKey, activeNodeId);
+        if (cancel) return;
+        if (cached && !force) {
+          setPreviewState({ kind: "image", url: cached });
+          if (canEdit && !variantSwitch && isComponentSet && hasVariants) {
+            const rest = planEmbedPreviewNodes({
+              rootNodeId: nodeIdFromUrl,
+              nodeType: block.nodeType,
+              variantNodeIds: block.variantSpecs?.map(spec => spec.nodeId),
+              defaultVariantNodeId: activeNodeId,
+            }).filter(id => id !== activeNodeId);
+            if (rest.length > 0) {
+              void figmaExportPreview({
+                url: block.url,
+                nodeIds: rest,
+                nodeType: block.nodeType,
+                variantNodeIds: block.variantSpecs?.map(spec => spec.nodeId),
+                defaultVariantNodeId: activeNodeId,
+              }).catch(() => {});
+            }
+          }
+          return;
+        }
+        if (!shouldExportEmbedPreview({ canEdit, cachedUrl: cached, force })) {
+          setPreviewState({ kind: "placeholder" });
+          return;
+        }
+        const url = await exportAndLoad(nodeIds, force);
+        if (cancel) return;
+        if (url) setPreviewState({ kind: "image", url });
+        else setPreviewState({ kind: "error", message: "Figma did not return a preview for this node." });
+      } catch (error) {
+        if (!cancel) setPreviewState({ kind: "error", message: previewExportErrorMessage(error) });
+      }
+    })();
+
     return () => {
       cancel = true;
     };
-  }, [activeNodeId, selected, block.variantSpecs, block.componentProps, isComponentSet, hasVariants]);
+  }, [activeNodeId, selected, block.variantSpecs, block.componentProps, block.nodeType, block.url, isComponentSet, hasVariants, canEdit, fileKey, nodeIdFromUrl, refreshNonce]);
 
   function setProp(name: string, value: string) {
     setSelected(prev => ({ ...prev, [name]: value }));
@@ -376,6 +449,16 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
           <span style={{ fontFamily: "var(--font-mono)", fontSize: "0.5625rem", color: "var(--muted-foreground)", background: "var(--background)", border: "1px solid var(--border)", padding: "2px 6px", borderRadius: "2px" }}>
             {block.variantSpecs!.length} variant{block.variantSpecs!.length !== 1 ? "s" : ""}
           </span>
+        )}
+        {isEditing && canEdit && (
+          <button
+            type="button"
+            onClick={() => setRefreshNonce(n => n + 1)}
+            disabled={previewState.kind === "loading"}
+            style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", fontWeight: 500, color: "var(--primary)", background: "none", border: "1px solid var(--border)", borderRadius: "var(--radius)", cursor: previewState.kind === "loading" ? "default" : "pointer", padding: "3px 8px", flexShrink: 0 }}
+          >
+            Refresh preview
+          </button>
         )}
         <a href={block.url} target="_blank" rel="noopener noreferrer"
           style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--primary)", textDecoration: "none", display: "flex", alignItems: "center", gap: "3px" }}
@@ -408,15 +491,17 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
           className="flex-1 flex items-center justify-center relative border-b md:border-b-0 md:border-r"
           style={{
             minHeight: "280px",
-            background: "color-mix(in srgb,#000 3%,#fff)",
-            backgroundImage: "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Crect width='8' height='8' fill='%23e5e5e5'/%3E%3Crect x='8' y='8' width='8' height='8' fill='%23e5e5e5'/%3E%3C/svg%3E\")",
+            backgroundColor: "var(--muted)",
+            backgroundImage: "linear-gradient(45deg, color-mix(in srgb, var(--foreground) 8%, transparent) 25%, transparent 25%), linear-gradient(-45deg, color-mix(in srgb, var(--foreground) 8%, transparent) 25%, transparent 25%), linear-gradient(45deg, transparent 75%, color-mix(in srgb, var(--foreground) 8%, transparent) 75%), linear-gradient(-45deg, transparent 75%, color-mix(in srgb, var(--foreground) 8%, transparent) 75%)",
+            backgroundSize: "16px 16px",
+            backgroundPosition: "0 0, 0 8px, 8px -8px, -8px 0",
             borderColor: "var(--border)",
           }}
         >
           {previewState.kind === "loading" && (
             <div className="flex flex-col items-center gap-3">
               <Spinner size={24} />
-              <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "rgba(0,0,0,0.35)" }}>
+              <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--foreground)" }}>
                 Loading preview…
               </span>
             </div>
@@ -425,15 +510,24 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
           {previewState.kind === "placeholder" && (
             <div className="flex flex-col items-center gap-2 px-8 text-center">
               <div style={{ opacity: 0.4 }}><FigmaIcon size={24} /></div>
-              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "rgba(0,0,0,0.45)", lineHeight: 1.5, margin: 0 }}>
+              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--foreground)", lineHeight: 1.5, margin: 0 }}>
                 No stored preview
+              </p>
+            </div>
+          )}
+
+          {previewState.kind === "error" && (
+            <div className="flex flex-col items-center gap-2 px-8 text-center" role="alert">
+              <div style={{ opacity: 0.4 }}><FigmaIcon size={24} /></div>
+              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--danger-foreground)", lineHeight: 1.5, margin: 0 }}>
+                {previewState.message}
               </p>
             </div>
           )}
 
           {previewState.kind === "no-match" && (
             <div className="flex flex-col items-center gap-2 px-8 text-center">
-              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "rgba(0,0,0,0.4)", lineHeight: 1.5, margin: 0 }}>
+              <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--foreground)", lineHeight: 1.5, margin: 0 }}>
                 No variant matches this combination.
               </p>
             </div>
@@ -443,7 +537,9 @@ function ComponentPlayground({ block }: { block: FigmaBlock }) {
               <img
                 src={previewState.url}
                 alt={block.nodeName || "Component preview"}
-                onError={() => setPreviewState({ kind: "placeholder" })}
+                onError={() => setPreviewState(canEdit
+                  ? { kind: "error", message: "The stored preview could not be loaded." }
+                  : { kind: "placeholder" })}
                 style={{
                   maxWidth: "90%",
                   maxHeight: "340px",
@@ -713,9 +809,9 @@ function FetchStatePanel({ block }: { block: FigmaBlock }) {
 
   if (block.fetchState === "error") {
     return (
-      <div className="mt-3 px-4 py-3" style={{ border: "1px solid #FECACA", borderRadius: "var(--radius)", background: "#FFF5F5" }}>
+      <div className="mt-3 px-4 py-3" style={{ border: "1px solid var(--destructive)", borderRadius: "var(--radius)", background: "var(--danger-muted)" }}>
         <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "var(--danger-foreground)", margin: "0 0 4px" }}>Could not fetch component data</p>
-        <p style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "#B91C1C", margin: "0 0 8px" }}>{block.fetchError}</p>
+        <p style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--danger-foreground)", margin: "0 0 8px" }}>{block.fetchError}</p>
         {isEditing && (
           <button onClick={() => updateFigmaBlock(block.id, { fetchState: undefined })}
             style={{ fontFamily: "var(--font-sans)", fontSize: "0.75rem", color: "var(--primary)", background: "none", border: "none", cursor: "pointer", padding: 0, textDecoration: "underline" }}>
@@ -861,11 +957,11 @@ function AiDocSection({ block }: { block: FigmaBlock }) {
       )}
 
       {genError && (
-        <div className="px-4 py-3" style={{ border: "1px solid #FECACA", borderRadius: "var(--radius)", background: "#FFF5F5" }}>
+        <div className="px-4 py-3" style={{ border: "1px solid var(--destructive)", borderRadius: "var(--radius)", background: "var(--danger-muted)" }}>
           <p style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "var(--danger-foreground)", margin: "0 0 2px" }}>
             Generation failed
           </p>
-          <p style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "#B91C1C", margin: 0 }}>
+          <p style={{ fontFamily: "var(--font-mono)", fontSize: "0.75rem", color: "var(--danger-foreground)", margin: 0 }}>
             {genError}
           </p>
         </div>

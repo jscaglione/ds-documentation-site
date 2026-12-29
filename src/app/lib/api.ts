@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured, Profile, UserRole } from "./supabase";
+import { embedPreviewStoragePath } from "./figma/embedPreview";
 import type { AddedNavItem, FigmaBlock, StorybookBlock } from "../contexts/EditModeContext";
 import type { DiscoverResult, PreviewComponent } from "./figma/discover";
 import { saveDocComponentProseTo, type ImportedProse } from "./docComponentProse";
@@ -339,6 +340,30 @@ export function figmaFetchNode(url: string) {
   return invoke<unknown>("figma-proxy", { action: "node", url });
 }
 
+export interface FigmaPreviewExportResult {
+  stored: { nodeId: string; path: string }[];
+  missing: string[];
+  remainingNodeIds: string[];
+}
+
+/** Export PNG previews through figma-proxy and cache them in figma-assets. Editors only. */
+export function figmaExportPreview(input: {
+  url: string;
+  nodeIds?: string[];
+  nodeType?: string;
+  variantNodeIds?: string[];
+  defaultVariantNodeId?: string | null;
+}) {
+  return invoke<FigmaPreviewExportResult>("figma-proxy", {
+    action: "preview",
+    url: input.url,
+    nodeIds: input.nodeIds,
+    nodeType: input.nodeType,
+    variantNodeIds: input.variantNodeIds,
+    defaultVariantNodeId: input.defaultVariantNodeId ?? undefined,
+  });
+}
+
 /** Cheap check of the saved Figma token. The proxy calls GET /v1/me. */
 export function figmaTestToken() {
   return invoke<{ id: string; handle: string; email: string }>("figma-proxy", { action: "me" });
@@ -377,6 +402,28 @@ export async function loadStoredThumbnailByNode(nodeId: string): Promise<string 
   if (error || !data?.[0]) return null;
   const signed = await supabase.storage.from("figma-assets").createSignedUrl(data[0].storage_path as string, 60 * 60);
   return signed.data?.signedUrl ?? null;
+}
+
+async function signedStorageUrl(path: string): Promise<string | null> {
+  if (!supabase) return null;
+  const downloaded = await supabase.storage.from("figma-assets").download(path);
+  if (downloaded.error || !downloaded.data) return null;
+  const signed = await supabase.storage.from("figma-assets").createSignedUrl(path, 60 * 60);
+  return signed.data?.signedUrl ?? URL.createObjectURL(downloaded.data);
+}
+
+/**
+ * Cached per-page embed preview, then a published component thumbnail for the
+ * same node. Never calls Figma or figma-proxy.
+ */
+export async function loadStoredEmbedPreview(fileKey: string | null, nodeId: string): Promise<string | null> {
+  if (!nodeId) return null;
+  if (fileKey) {
+    const path = embedPreviewStoragePath(fileKey, nodeId);
+    const embed = await signedStorageUrl(path);
+    if (embed) return embed;
+  }
+  return loadStoredThumbnailByNode(nodeId);
 }
 
 // ─── AI documentation drafts ─────────────────────────────────────────────────

@@ -2,6 +2,28 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.21.1",
+    date: "Dec 21, 2026",
+    tag: "patch",
+    summary: "Per-page Figma embeds export and cache PNG previews so pages no longer stop at “No stored preview”.",
+    changes: [
+      {
+        type: "fixed",
+        items: [
+          "Importing a Figma node or component set on a docs page now exports PNG previews through figma-proxy and stores them in the figma-assets bucket.",
+          "Editors can refresh a stored preview in Edit Mode. Switching to an uncached variant exports that variant on demand.",
+          "Failed exports show the Figma error, including a 429 wait from Retry-After, instead of a silent empty preview.",
+        ],
+      },
+      {
+        type: "changed",
+        items: [
+          "Public and logged-out visitors still never call Figma or figma-proxy. They only read cached embed previews from Storage.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.21.0",
     date: "Dec 20, 2026",
     tag: "minor",

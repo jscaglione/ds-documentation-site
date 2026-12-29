@@ -5,23 +5,34 @@
 // function also rejects anonymous callers (401) and viewers (403).
 //
 // `action: "me"` calls GET /v1/me so Settings can test the stored token.
+// `action: "preview"` exports PNG previews and caches them under embeds/ in
+// the private figma-assets bucket so visitors can read the stored files.
 //
 // Figma 429 is returned as 429 with Retry-After copied through. This function
 // does not retry rate limits — the caller waits and tries again.
 
+import {
+  cacheEmbedPreviews,
+  EmbedPreviewError,
+  planEmbedPreviewNodes,
+} from "../_shared/embedPreview.ts";
 import { figmaApiError, figmaErrorHeaders } from "../_shared/figmaApiError.ts";
 import { figmaFileKey, figmaNodeId } from "../_shared/parseFigmaUrl.ts";
 import { proxyAccess } from "../_shared/proxyAccess.ts";
 import {
-  corsHeaders, fail, getCaller, getSecret, json,
+  adminClient, corsHeaders, fail, getCaller, getSecret, json,
 } from "../_shared/util.ts";
 
 interface Body {
-  action: "node" | "me";
-  /** Full figma.com URL — used for `node`. */
+  action: "node" | "me" | "preview";
+  /** Full figma.com URL — used for `node` and `preview`. */
   url?: string;
   fileKey?: string;
   nodeId?: string;
+  nodeIds?: string[];
+  nodeType?: string;
+  variantNodeIds?: string[];
+  defaultVariantNodeId?: string;
 }
 
 /**
@@ -76,8 +87,68 @@ Deno.serve(async req => {
     return json(req, await res.json());
   }
 
+  if (body.action === "preview") {
+    return exportPreview(req, body, fileKey, token);
+  }
+
   return fail(req, `Unknown action: ${body.action}`);
 });
+
+async function exportPreview(
+  req: Request,
+  body: Body,
+  fileKey: string,
+  token: string,
+): Promise<Response> {
+  const rootNodeId = body.nodeId ?? (body.url ? figmaNodeId(body.url) : null);
+  const nodeIds = planEmbedPreviewNodes({
+    rootNodeId,
+    nodeType: body.nodeType,
+    variantNodeIds: body.variantNodeIds,
+    requestedNodeIds: body.nodeIds,
+    defaultVariantNodeId: body.defaultVariantNodeId,
+  });
+  if (nodeIds.length === 0) return fail(req, "No Figma node id to export");
+
+  try {
+    const result = await cacheEmbedPreviews({
+      fileKey,
+      nodeIds,
+      token,
+      upload: async (path, bytes) => {
+        const upload = await adminClient().storage.from("figma-assets").upload(path, bytes, {
+          contentType: "image/png",
+          upsert: true,
+        });
+        if (upload.error) throw new Error(upload.error.message);
+      },
+    });
+
+    if (result.rateLimited) {
+      return json(req, {
+        error: result.rateLimited.retryAfter
+          ? `Figma rate limit reached. Retry after ${result.rateLimited.retryAfter}.`
+          : "Figma rate limit reached. Wait before trying again.",
+        stored: result.stored,
+        missing: result.missing,
+        remainingNodeIds: result.remainingNodeIds,
+        retryAfter: result.rateLimited.retryAfter,
+      }, 429, figmaErrorHeaders(result.rateLimited.retryAfter));
+    }
+
+    return json(req, {
+      stored: result.stored,
+      missing: result.missing,
+      remainingNodeIds: result.remainingNodeIds,
+    });
+  } catch (error) {
+    if (error instanceof EmbedPreviewError) {
+      return fail(req, error.message, error.status, figmaErrorHeaders(error.retryAfter));
+    }
+    const message = error instanceof Error ? error.message : "Could not cache the Figma preview";
+    return fail(req, message, 502);
+  }
+}
 
 async function testToken(req: Request): Promise<Response> {
   const token = await getSecret("figma");
