@@ -21,7 +21,9 @@ import {
   hydrateAddedPageSlugs,
   publishAddedPage,
   renameAddedPageSlug,
+  stablePageKey,
 } from "../lib/addedPageSlug";
+import { migrateDocStatePageKeys } from "../lib/pageContent";
 import { DRAFT_TITLE_FALLBACK } from "../lib/docEdits";
 import { isSupabaseConfigured } from "../lib/supabase";
 
@@ -364,9 +366,9 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
 
   const addFigmaBlock = useCallback((pageId: string, url: string): string => {
     const id = `figma-${Date.now()}`;
-    setFigmaBlocks(prev => [...prev, { id, pageId, url, height: 560 }]);
+    setFigmaBlocks(prev => [...prev, { id, pageId: stablePageKey(pageId, addedNavItems), url, height: 560 }]);
     return id;
-  }, []);
+  }, [addedNavItems]);
 
   const removeFigmaBlock = useCallback((id: string) => {
     setFigmaBlocks(prev => prev.filter(b => b.id !== id));
@@ -392,7 +394,7 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
     const id = `storybook-${Date.now()}`;
     setStorybookBlocks(prev => [...prev, {
       id,
-      pageId,
+      pageId: stablePageKey(pageId, addedNavItems),
       origin: block.origin,
       storyId: block.storyId,
       viewMode: block.viewMode,
@@ -400,7 +402,7 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
       height: block.height ?? 420,
     }]);
     return id;
-  }, []);
+  }, [addedNavItems]);
 
   const removeStorybookBlock = useCallback((id: string) => {
     setStorybookBlocks(prev => prev.filter(b => b.id !== id));
@@ -416,18 +418,24 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const saveEdits = useCallback(() => {
-    const snapshot: DocState = {
+    const snapshot = migrateDocStatePageKeys({
       edits,
       hiddenToc: [...hiddenTocIds],
       hiddenNav: [...hiddenNavItems],
       addedNav: addedNavItems,
       figmaBlocks,
       storybookBlocks,
-    };
+    });
     setSaving(true);
     setSyncError(null);
     saveDocState(snapshot)
       .then(() => {
+        setEdits({ ...snapshot.edits });
+        setHiddenTocIds(new Set(snapshot.hiddenToc));
+        setHiddenNavItems(new Set(snapshot.hiddenNav));
+        setAddedNavItems([...snapshot.addedNav]);
+        setFigmaBlocks([...snapshot.figmaBlocks]);
+        setStorybookBlocks([...snapshot.storybookBlocks]);
         setSavedEdits({ ...snapshot.edits });
         setSavedHiddenTocIds(new Set(snapshot.hiddenToc));
         setSavedHiddenNavItems(new Set(snapshot.hiddenNav));
@@ -451,12 +459,13 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
   const getDocState = useCallback(() => snapshotRef.current, []);
 
   const replaceDocState = useCallback(async (state: DocState) => {
-    applyState(state);
+    const snapshot = migrateDocStatePageKeys(state);
+    applyState(snapshot);
     if (!isSupabaseConfigured) return;
     setSaving(true);
     setSyncError(null);
     try {
-      await saveDocState(state);
+      await saveDocState(snapshot);
     } catch (e) {
       const message = e instanceof Error ? e.message : "Save failed";
       setSyncError(message);
@@ -494,7 +503,10 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
   const navAddedUnsaved = JSON.stringify(addedNavItems) !== JSON.stringify(savedAddedNavItems);
 
   const figmaUnsaved = figmaBlocks.length !== savedFigmaBlocks.length ||
-    figmaBlocks.some((b, i) => b.height !== savedFigmaBlocks[i]?.height);
+    figmaBlocks.some((b, i) => (
+      b.height !== savedFigmaBlocks[i]?.height ||
+      b.pageId !== savedFigmaBlocks[i]?.pageId
+    ));
 
   const storybookUnsaved = JSON.stringify(storybookBlocks) !== JSON.stringify(savedStorybookBlocks);
 

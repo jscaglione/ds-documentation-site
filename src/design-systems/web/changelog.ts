@@ -2,6 +2,22 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.21.3",
+    date: "Dec 29, 2026",
+    tag: "patch",
+    summary: "Figma and Storybook embeds saved on added pages show again after those pages moved to title slugs.",
+    changes: [
+      {
+        type: "fixed",
+        items: [
+          "Per-page Figma and Storybook blocks saved under /drafts/added-<id> or an earlier draft slug now appear on the page’s current title URL, including for signed-out visitors.",
+          "An editor save rewrites those stored page keys onto the added page’s stable id. Blocks for pages that were deleted stay hidden.",
+          "New embeds on added pages are stored under the stable page id, so a later draft rename cannot orphan them.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.21.2",
     date: "Dec 29, 2026",
     tag: "patch",

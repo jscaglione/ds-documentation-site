@@ -1,11 +1,13 @@
 import { useMemo } from "react";
 import { useLocation, useParams } from "react-router";
-import { findAddedPageByPath } from "../lib/addedPageSlug";
+import { addedPagePath, findAddedPageByPath } from "../lib/addedPageSlug";
 import { useEditMode } from "../contexts/EditModeContext";
 import { useSegment } from "../contexts/SegmentContext";
 import { useRegisterAiAssistPage } from "../hooks/useRegisterAiAssistPage";
 import { AI_SECTION_LABELS } from "../lib/aiAssist";
 import { EditableText } from "../components/EditableText";
+import { StorybookEmbedSection } from "../components/StorybookEmbedSection";
+import { isComponentDocsPath } from "../lib/storybook";
 import {
   DRAFT_BODY_FALLBACK,
   DRAFT_DESCRIPTION_FALLBACK,
@@ -160,6 +162,12 @@ export function DraftPage({ pageId }: { pageId?: string } = {}) {
           {DRAFT_DESCRIPTION_FALLBACK}
         </EditableText>
       </div>
+
+      {item && isComponentDocsPath(addedPagePath(item)) && (
+        <div className="mb-12">
+          <StorybookEmbedSection />
+        </div>
+      )}
 
       {showPlaceholder ? (
         <div
