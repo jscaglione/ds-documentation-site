@@ -3,16 +3,18 @@ import { Link, useLocation } from "react-router";
 import { useSegment } from "../contexts/SegmentContext";
 import { useEditMode } from "../contexts/EditModeContext";
 import { breadcrumbTrail, pageNeighbors } from "../lib/navTrail";
-import { addedNavGroupsFromEdits, mergeNavWithAddedGroups } from "../lib/addedNavGroups";
+import { addedNavGroupsFromEdits, resolveSegmentNav } from "../lib/addedNavGroups";
+import { navOrderFromEdits } from "../lib/navOrder";
 
 export function BreadcrumbNav() {
   const location = useLocation();
   const { activeSegment } = useSegment();
   const { getContent, addedNavItems } = useEditMode();
-  const nav = mergeNavWithAddedGroups(
+  const nav = resolveSegmentNav(
     activeSegment.nav,
     activeSegment.id,
     addedNavGroupsFromEdits({ "nav-added-groups": getContent("nav-added-groups", "") }),
+    navOrderFromEdits({ "nav-order": getContent("nav-order", "") }),
   );
   const breadcrumbs = breadcrumbTrail(
     location.pathname,
@@ -64,12 +66,14 @@ export function BreadcrumbNav() {
 export function PageNavigation({ pathname }: { pathname: string }) {
   const { activeSegment } = useSegment();
   const { getContent, addedNavItems } = useEditMode();
-  const nav = mergeNavWithAddedGroups(
+  const order = navOrderFromEdits({ "nav-order": getContent("nav-order", "") });
+  const nav = resolveSegmentNav(
     activeSegment.nav,
     activeSegment.id,
     addedNavGroupsFromEdits({ "nav-added-groups": getContent("nav-added-groups", "") }),
+    order,
   );
-  const { prev, next } = pageNeighbors(pathname, nav, getContent, addedNavItems, activeSegment.id);
+  const { prev, next } = pageNeighbors(pathname, nav, getContent, addedNavItems, activeSegment.id, order);
 
   if (!prev && !next) return null;
 

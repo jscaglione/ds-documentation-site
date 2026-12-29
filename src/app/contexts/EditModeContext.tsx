@@ -10,11 +10,28 @@ import {
   serializeAddedNavGroups,
   type AddedNavGroup,
 } from "../lib/addedNavGroups";
+import {
+  NAV_ORDER_KEY,
+  navOrderFromEdits,
+  serializeNavOrder,
+  type NavOrder,
+} from "../lib/navOrder";
+import {
+  assignAddedPageSlug,
+  hydrateAddedPageSlugs,
+  publishAddedPage,
+  renameAddedPageSlug,
+} from "../lib/addedPageSlug";
+import { DRAFT_TITLE_FALLBACK } from "../lib/docEdits";
 import { isSupabaseConfigured } from "../lib/supabase";
 
 export interface AddedNavItem {
   id: string;
   sectionKey: string; // `${segmentId}:${sectionTitle}`
+  slug?: string;
+  path?: string;
+  published?: boolean;
+  aliases?: string[];
 }
 
 export interface FigmaComponentProp {
@@ -102,9 +119,12 @@ interface EditModeContextValue {
   addedNavItems: AddedNavItem[];
   addNavItem: (segmentId: string, sectionTitle: string) => string;
   removeAddedNavItem: (id: string) => void;
+  publishAddedNavItem: (id: string) => void;
   addedNavGroups: AddedNavGroup[];
   addNavGroup: (segmentId: string, title?: string, existingTitles?: string[]) => string;
   removeNavGroup: (segmentId: string, title: string) => void;
+  navOrder: NavOrder;
+  setNavOrder: (order: NavOrder) => void;
   // Figma embeds
   figmaBlocks: FigmaBlock[];
   addFigmaBlock: (pageId: string, url: string) => string;
@@ -142,9 +162,12 @@ export const EditModeContext = createContext<EditModeContextValue>({
   addedNavItems: [],
   addNavItem: () => "",
   removeAddedNavItem: () => {},
+  publishAddedNavItem: () => {},
   addedNavGroups: [],
   addNavGroup: () => "",
   removeNavGroup: () => {},
+  navOrder: { groups: {}, pages: {} },
+  setNavOrder: () => {},
   figmaBlocks: [],
   addFigmaBlock: () => "",
   removeFigmaBlock: () => {},
@@ -194,8 +217,9 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
     setSavedHiddenTocIds(new Set(s.hiddenToc));
     setHiddenNavItems(new Set(s.hiddenNav));
     setSavedHiddenNavItems(new Set(s.hiddenNav));
-    setAddedNavItems(s.addedNav);
-    setSavedAddedNavItems(s.addedNav);
+    const addedNav = hydrateAddedPageSlugs(s.addedNav, s.edits);
+    setAddedNavItems(addedNav);
+    setSavedAddedNavItems(addedNav);
     setFigmaBlocks(s.figmaBlocks);
     setSavedFigmaBlocks(s.figmaBlocks);
     setStorybookBlocks(s.storybookBlocks ?? []);
@@ -204,7 +228,7 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
       edits: s.edits,
       hiddenToc: s.hiddenToc,
       hiddenNav: s.hiddenNav,
-      addedNav: s.addedNav,
+      addedNav,
       figmaBlocks: s.figmaBlocks,
       storybookBlocks: s.storybookBlocks ?? [],
     };
@@ -235,6 +259,13 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
 
   const setContent = useCallback((id: string, content: string) => {
     setEdits(prev => ({ ...prev, [id]: content }));
+    if (!id.startsWith("nav-label-added-")) return;
+    const pageId = id.slice("nav-label-added-".length);
+    setAddedNavItems(prev => prev.map(item =>
+      item.id === pageId
+        ? renameAddedPageSlug(item, content, { items: prev, ignoreId: pageId })
+        : item,
+    ));
   }, []);
 
   const hideTocItem = useCallback((id: string) => {
@@ -250,6 +281,11 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const addedNavGroups = addedNavGroupsFromEdits(edits);
+  const navOrder = navOrderFromEdits(edits);
+
+  const setNavOrder = useCallback((order: NavOrder) => {
+    setEdits(prev => ({ ...prev, [NAV_ORDER_KEY]: serializeNavOrder(order) }));
+  }, []);
 
   const addNavGroup = useCallback((segmentId: string, title?: string, existingTitles: string[] = []): string => {
     const plan = planAddGroup({
@@ -272,8 +308,19 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
 
   const addNavItem = useCallback((segmentId: string, sectionTitle: string): string => {
     const id = `added-${Date.now()}`;
-    setAddedNavItems(prev => [...prev, { id, sectionKey: `${segmentId}:${sectionTitle}` }]);
+    setAddedNavItems(prev => {
+      const created = assignAddedPageSlug(
+        { id, sectionKey: `${segmentId}:${sectionTitle}`, published: false },
+        DRAFT_TITLE_FALLBACK,
+        { items: prev },
+      );
+      return [...prev, created];
+    });
     return id;
+  }, []);
+
+  const publishAddedNavItem = useCallback((id: string) => {
+    setAddedNavItems(prev => prev.map(item => item.id === id ? publishAddedPage(item) : item));
   }, []);
 
   const removeNavGroup = useCallback((segmentId: string, title: string) => {
@@ -444,7 +491,7 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
     hiddenNavItems.size !== savedHiddenNavItems.size ||
     [...hiddenNavItems].some(id => !savedHiddenNavItems.has(id));
 
-  const navAddedUnsaved = addedNavItems.length !== savedAddedNavItems.length;
+  const navAddedUnsaved = JSON.stringify(addedNavItems) !== JSON.stringify(savedAddedNavItems);
 
   const figmaUnsaved = figmaBlocks.length !== savedFigmaBlocks.length ||
     figmaBlocks.some((b, i) => b.height !== savedFigmaBlocks[i]?.height);
@@ -471,8 +518,9 @@ export function EditModeProvider({ children }: { children: ReactNode }) {
         loading, saving, syncError,
         hiddenTocIds, hideTocItem, restoreAllTocItems,
         hiddenNavItems, hideNavItem,
-        addedNavItems, addNavItem, removeAddedNavItem,
+        addedNavItems, addNavItem, removeAddedNavItem, publishAddedNavItem,
         addedNavGroups, addNavGroup, removeNavGroup,
+        navOrder, setNavOrder,
         figmaBlocks, addFigmaBlock, removeFigmaBlock, updateFigmaBlockHeight, updateFigmaBlock,
         storybookBlocks, addStorybookBlock, removeStorybookBlock, updateStorybookBlockHeight,
         getDocState, replaceDocState,

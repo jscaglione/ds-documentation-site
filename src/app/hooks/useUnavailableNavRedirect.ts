@@ -14,7 +14,7 @@ import {
 export function useUnavailableNavRedirect(): boolean {
   const location = useLocation();
   const navigate = useNavigate();
-  const { loading, hiddenNavItems, addedNavItems } = useEditMode();
+  const { loading, hiddenNavItems, addedNavItems, addedNavGroups, navOrder } = useEditMode();
   const { activeSegment } = useSegment();
 
   const unavailable =
@@ -22,6 +22,8 @@ export function useUnavailableNavRedirect(): boolean {
     isUnavailableNavPath(location.pathname, {
       hiddenNavItems,
       addedNavItems,
+      addedNavGroups,
+      navOrder,
       activeSegmentId: activeSegment.id,
     });
 
@@ -30,11 +32,13 @@ export function useUnavailableNavRedirect(): boolean {
     const plan = redirectForUnavailableNavPath(location.pathname, {
       hiddenNavItems,
       addedNavItems,
+      addedNavGroups,
+      navOrder,
       activeSegmentId: activeSegment.id,
     });
     if (!plan) return;
     navigate(plan.to, { replace: plan.replace });
-  }, [loading, location.pathname, hiddenNavItems, addedNavItems, activeSegment.id, navigate]);
+  }, [loading, location.pathname, hiddenNavItems, addedNavItems, addedNavGroups, navOrder, activeSegment.id, navigate]);
 
   return unavailable;
 }

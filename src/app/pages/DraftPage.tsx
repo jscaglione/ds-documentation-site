@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
+import { findAddedPageByPath } from "../lib/addedPageSlug";
 import { useEditMode } from "../contexts/EditModeContext";
 import { useSegment } from "../contexts/SegmentContext";
 import { useRegisterAiAssistPage } from "../hooks/useRegisterAiAssistPage";
@@ -14,12 +15,16 @@ import {
   draftShowsPlaceholder,
 } from "../lib/docEdits";
 
-export function DraftPage() {
-  const { id = "" } = useParams<{ id: string }>();
-  const { isEditing, getContent, setContent, addedNavItems, loading } = useEditMode();
+export function DraftPage({ pageId }: { pageId?: string } = {}) {
+  const params = useParams<{ id: string }>();
+  const location = useLocation();
+  const { isEditing, getContent, setContent, addedNavItems, loading, publishAddedNavItem } = useEditMode();
   const { activeSegment } = useSegment();
+  const id = pageId || params.id || findAddedPageByPath(addedNavItems, location.pathname)?.id || "";
   const keys = draftEditKeys(id);
-  const exists = addedNavItems.some(item => item.id === id);
+  const item = addedNavItems.find(entry => entry.id === id);
+  const exists = Boolean(item);
+  const published = item?.published === true;
   const assistPage = useMemo(() => exists ? ({
     pageTitle: getContent(keys.title, DRAFT_TITLE_FALLBACK),
     designSystem: activeSegment?.label,
@@ -86,6 +91,44 @@ export function DraftPage() {
   return (
     <div>
       <div style={{ paddingBottom: "2rem", borderBottom: "1px solid var(--border)", marginBottom: "2rem" }}>
+        <div className="flex items-center gap-2 mb-3">
+          {!published && (
+            <span
+              style={{
+                fontFamily: "var(--font-mono)",
+                fontSize: "0.625rem",
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.05em",
+                padding: "2px 7px",
+                borderRadius: "99px",
+                background: "var(--muted)",
+                color: "var(--muted-foreground)",
+              }}
+            >
+              Draft
+            </span>
+          )}
+          {isEditing && !published && (
+            <button
+              type="button"
+              onClick={() => publishAddedNavItem?.(id)}
+              style={{
+                fontFamily: "var(--font-sans)",
+                fontSize: "0.75rem",
+                fontWeight: 600,
+                color: "var(--primary-foreground)",
+                background: "var(--primary)",
+                border: "none",
+                borderRadius: "var(--radius)",
+                padding: "4px 10px",
+                cursor: "pointer",
+              }}
+            >
+              Publish
+            </button>
+          )}
+        </div>
         <h1
           style={{
             fontFamily: "var(--font-sans)",

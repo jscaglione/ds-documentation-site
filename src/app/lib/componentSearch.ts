@@ -2,6 +2,7 @@ import type { DesignSystem } from "../../design-systems/createDesignSystem";
 import { dsPath } from "../../design-systems/createDesignSystem";
 import type { AddedNavRef, LabelReader } from "./navTrail";
 import { hiddenNavKey } from "./navDeletion";
+import { addedPagePath } from "./addedPageSlug";
 import {
   DRAFT_DESCRIPTION_FALLBACK,
   DRAFT_TITLE_FALLBACK,
@@ -509,7 +510,7 @@ export function buildSearchIndex(input: {
     records.push({
       id: `draft:${item.id}`,
       kind: "draft",
-      path: `/drafts/${item.id}`,
+      path: addedPagePath(item),
       segmentId: segment.id,
       segmentLabel: cleanSpaces(readText(read, `segment-label-${segment.id}`, segment.label)) || segment.label,
       sectionLabel,

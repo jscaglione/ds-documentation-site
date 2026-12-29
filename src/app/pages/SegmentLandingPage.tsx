@@ -2,7 +2,8 @@ import { useSegment } from "../contexts/SegmentContext";
 import { useEditMode } from "../contexts/EditModeContext";
 import { EditableText } from "../components/EditableText";
 import { fieldEditKey, navLabelId, navSectionId } from "../lib/docEdits";
-import { addedNavGroupsFromEdits, mergeNavWithAddedGroups } from "../lib/addedNavGroups";
+import { addedNavGroupsFromEdits, resolveSegmentNav } from "../lib/addedNavGroups";
+import { navOrderFromEdits, orderedSectionPages, pagePath } from "../lib/navOrder";
 import { Link } from "react-router";
 
 export function SegmentLandingPage() {
@@ -10,20 +11,22 @@ export function SegmentLandingPage() {
   const { isEditing, getContent, addedNavItems } = useEditMode();
   const color = activeSegment.color;
   const pageId = `segment-${activeSegment.id}`;
-  const nav = mergeNavWithAddedGroups(
+  const order = navOrderFromEdits({ "nav-order": getContent("nav-order", "") });
+  const nav = resolveSegmentNav(
     activeSegment.nav,
     activeSegment.id,
     addedNavGroupsFromEdits({ "nav-added-groups": getContent("nav-added-groups", "") }),
+    order,
   );
 
   // First non-overview nav items across all sections for quick links
   const quickLinks = nav
-    .flatMap(s => [
-      ...s.items,
-      ...addedNavItems
-        .filter(item => item.sectionKey === `${activeSegment.id}:${s.title}`)
-        .map(item => ({ label: getContent(`nav-label-added-${item.id}`, "New page"), path: `/drafts/${item.id}` })),
-    ])
+    .flatMap(s => orderedSectionPages(activeSegment.id, s, addedNavItems, order).map(page => ({
+      path: pagePath(page),
+      label: page.kind === "builtin"
+        ? page.item.label
+        : getContent(`nav-label-added-${page.id}`, "New page"),
+    })))
     .filter(item => item.path !== activeSegment.defaultPath)
     .slice(0, 6);
 
@@ -225,15 +228,14 @@ export function SegmentLandingPage() {
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
-                {[
-                  ...section.items,
-                  ...addedNavItems
-                    .filter(item => item.sectionKey === `${activeSegment.id}:${section.title}`)
-                    .map(item => ({
-                      path: `/drafts/${item.id}`,
-                      label: getContent(`nav-label-added-${item.id}`, "New page"),
-                    })),
-                ].map(item => (
+                {orderedSectionPages(activeSegment.id, section, addedNavItems, order).map(page => {
+                  const item = {
+                    path: pagePath(page),
+                    label: page.kind === "builtin"
+                      ? page.item.label
+                      : getContent(`nav-label-added-${page.id}`, "New page"),
+                  };
+                  return (
                   <Link
                     key={item.path}
                     to={item.path}
@@ -254,7 +256,8 @@ export function SegmentLandingPage() {
                   >
                     {getContent(navLabelId(item.path), item.label)}
                   </Link>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ))}

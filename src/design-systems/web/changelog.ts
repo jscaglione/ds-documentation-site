@@ -2,6 +2,23 @@ import type { ChangelogEntry } from "../types";
 
 export const WEB_CHANGELOG: ChangelogEntry[] = [
   {
+    version: "2.21.2",
+    date: "Dec 29, 2026",
+    tag: "patch",
+    summary: "Editors can reorder the sidebar page tree, and added pages get title-based URLs.",
+    changes: [
+      {
+        type: "fixed",
+        items: [
+          "Edit Mode shows move and drag controls on sidebar groups and pages, so editors can change the page-tree order.",
+          "Saved group and page order is stored in doc_state edits and applied to the sidebar, previous and next links, landing-page links, and delete redirects.",
+          "A page added in Edit Mode now uses a title slug under its group path, such as /components/filter-bar, instead of /drafts/added-<id>.",
+          "Draft pages update that slug when renamed. Publishing freezes the URL. Older /drafts/added-<id> links and earlier draft slugs redirect to the current address.",
+        ],
+      },
+    ],
+  },
+  {
     version: "2.21.1",
     date: "Dec 21, 2026",
     tag: "patch",
