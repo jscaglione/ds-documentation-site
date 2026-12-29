@@ -75,4 +75,10 @@ describe("edge function copies", () => {
       read("src/app/lib/aiGenerate.ts"),
     );
   });
+
+  it("keeps embed preview export helpers identical inside supabase/functions", () => {
+    expect(read("supabase/functions/_shared/embedPreview.ts")).toBe(
+      read("src/app/lib/figma/embedPreview.ts"),
+    );
+  });
 });
