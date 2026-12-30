@@ -1,5 +1,5 @@
 import type { AddedNavItem, FigmaBlock, StorybookBlock } from "../contexts/EditModeContext";
-import { validateBrandVersion } from "./branding";
+import { parseBrandIcon, validateBrandVersion, type BrandIcon } from "./branding";
 import type { ThemeChoice } from "./theme";
 import { parseThemeChoice } from "./theme";
 import { hiddenNavKey } from "./navDeletion";
@@ -51,7 +51,7 @@ export interface SetupFormState {
   step: SetupStep;
   template: SetupTemplate;
   name: string;
-  icon: string;
+  icon: BrandIcon;
   version: string;
   theme: ThemeChoice;
   openFigmaImport: boolean;
@@ -65,7 +65,7 @@ export interface SetupFinishResult {
   theme: ThemeChoice;
   openFigmaImport: boolean;
   overviewPath: string;
-  branding: { name: string; icon: string; version: string };
+  branding: { name: string; icon: BrandIcon; version: string };
 }
 
 export interface NavSystem {
@@ -129,7 +129,7 @@ export function defaultSetupForm(): SetupFormState {
     step: 1,
     template: "starter",
     name: DEFAULT_WORKSPACE_NAME,
-    icon: "default",
+    icon: { type: "preset", name: "default" },
     version: "",
     theme: "system",
     openFigmaImport: false,
@@ -322,7 +322,7 @@ export function finishSetup(input: {
     overviewPath: "/",
     branding: {
       name: input.form.name.trim() || DEFAULT_WORKSPACE_NAME,
-      icon: input.form.icon || "default",
+      icon: parseBrandIcon(input.form.icon),
       version: input.form.version.trim(),
     },
   };

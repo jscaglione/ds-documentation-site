@@ -29,13 +29,13 @@ describe("branding load and save", () => {
   it("loads stored branding from site settings", async () => {
     loadSiteSetting.mockResolvedValue('{"name":"Acme UI","icon":"Layers"}');
     const { loadResolvedBranding } = await import("../contexts/SiteSettingsContext");
-    await expect(loadResolvedBranding()).resolves.toEqual({ name: "Acme UI", icon: "Layers", version: "" });
+    await expect(loadResolvedBranding()).resolves.toEqual({ name: "Acme UI", icon: { type: "preset", name: "Layers" }, version: "" });
   });
 
   it("loads a stored design system version", async () => {
     loadSiteSetting.mockResolvedValue('{"name":"Sallie DS","icon":"Gem","version":"1.0"}');
     const { loadResolvedBranding } = await import("../contexts/SiteSettingsContext");
-    await expect(loadResolvedBranding()).resolves.toEqual({ name: "Sallie DS", icon: "Gem", version: "1.0" });
+    await expect(loadResolvedBranding()).resolves.toEqual({ name: "Sallie DS", icon: { type: "preset", name: "Gem" }, version: "1.0" });
     expect(loadDocState).not.toHaveBeenCalled();
   });
 
@@ -43,19 +43,19 @@ describe("branding load and save", () => {
     loadSiteSetting.mockResolvedValue(null);
     loadDocState.mockResolvedValue({ edits: { "workspace-name": "Northstar" } });
     const { loadResolvedBranding } = await import("../contexts/SiteSettingsContext");
-    await expect(loadResolvedBranding()).resolves.toEqual({ name: "Northstar", icon: "default", version: "" });
+    await expect(loadResolvedBranding()).resolves.toEqual({ name: "Northstar", icon: { type: "preset", name: "default" }, version: "" });
   });
 
   it("falls back to the default name and icon when loading fails", async () => {
     loadSiteSetting.mockRejectedValue(new Error("network"));
     const { loadResolvedBranding } = await import("../contexts/SiteSettingsContext");
-    await expect(loadResolvedBranding()).resolves.toEqual({ name: "DS Docs", icon: "default", version: "" });
+    await expect(loadResolvedBranding()).resolves.toEqual({ name: "DS Docs", icon: { type: "preset", name: "default" }, version: "" });
   });
 
   it("saves branding as JSON under the branding key", async () => {
     saveSiteSetting.mockResolvedValue(undefined);
     const { serializeBranding, BRANDING_KEY } = await import("./branding");
-    await saveSiteSetting(BRANDING_KEY, serializeBranding({ name: "Acme UI", icon: "Gem", version: "1.0" }));
-    expect(saveSiteSetting).toHaveBeenCalledWith("branding", '{"name":"Acme UI","icon":"Gem","version":"1.0"}');
+    await saveSiteSetting(BRANDING_KEY, serializeBranding({ name: "Acme UI", icon: { type: "preset", name: "Gem" }, version: "1.0" }));
+    expect(saveSiteSetting).toHaveBeenCalledWith("branding", '{"name":"Acme UI","icon":{"type":"preset","name":"Gem"},"version":"1.0"}');
   });
 });

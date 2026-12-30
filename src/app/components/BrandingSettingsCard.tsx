@@ -2,25 +2,28 @@ import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import {
-  DEFAULT_BRAND_ICON,
   displayBrandVersion,
-  isBrandIconId,
+  parseBrandIcon,
   validateBrandName,
   validateBrandVersion,
-  type BrandIconId,
+  type BrandIcon,
 } from "../lib/branding";
-import { BrandIconPicker } from "./BrandIconPicker";
+import { brandingPreviewActive, brandingPreviewError, brandingPreviewScene } from "../lib/brandingPreview";
+import { BrandIconUpload } from "./BrandIconUpload";
 import { BrandMark } from "./BrandMark";
 
 export function BrandingSettingsCard() {
   const { isAdmin } = useAuth();
   const { branding, brandingLoaded, saveBranding } = useSiteSettings();
   const [nameDraft, setNameDraft] = useState<string | null>(null);
-  const [iconDraft, setIconDraft] = useState<BrandIconId | null>(null);
+  const [iconDraft, setIconDraft] = useState<BrandIcon | null>(null);
   const [versionDraft, setVersionDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const previewError = brandingPreviewActive() && typeof window !== "undefined"
+    ? brandingPreviewError(brandingPreviewScene(window.location.search))
+    : null;
 
   if (!isAdmin) return null;
 
@@ -42,12 +45,11 @@ export function BrandingSettingsCard() {
       setError(versionError);
       return;
     }
-    const nextIcon = isBrandIconId(icon) ? icon : DEFAULT_BRAND_ICON;
     setBusy(true);
     setError(null);
     setSaved(false);
     try {
-      await saveBranding({ name: name.trim(), icon: nextIcon, version: version.trim() });
+      await saveBranding({ name: name.trim(), icon: parseBrandIcon(icon), version: version.trim() });
       setNameDraft(null);
       setIconDraft(null);
       setVersionDraft(null);
@@ -146,9 +148,11 @@ export function BrandingSettingsCard() {
         <p id="branding-icon-label" style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", fontWeight: 600, color: "var(--foreground)", margin: "0 0 8px" }}>
           Icon
         </p>
-        <BrandIconPicker
-          value={icon}
+        <BrandIconUpload
+          value={parseBrandIcon(icon)}
           labelledBy="branding-icon-label"
+          disabled={!brandingLoaded || busy}
+          previewError={previewError}
           onChange={next => { setIconDraft(next); setSaved(false); setError(null); }}
         />
       </div>

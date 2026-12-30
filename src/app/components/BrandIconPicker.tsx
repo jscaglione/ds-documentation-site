@@ -6,7 +6,7 @@ export function BrandIconPicker({
   onChange,
   labelledBy,
 }: {
-  value: BrandIconId;
+  value: BrandIconId | null;
   onChange: (icon: BrandIconId) => void;
   labelledBy?: string;
 }) {
