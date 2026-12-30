@@ -2,6 +2,7 @@ import { ReactNode } from "react";
 import { Navigate, useLocation, Link } from "react-router";
 import { useAuth } from "../contexts/AuthContext";
 import { isSupabaseConfigured } from "../lib/supabase";
+import { brandingPreviewActive } from "../lib/brandingPreview";
 import { roleGateDecision } from "../lib/accountApproval";
 import { Loader2, ShieldAlert } from "lucide-react";
 
@@ -28,6 +29,10 @@ export function RequireRole({
     role,
     allow,
   });
+
+  if (brandingPreviewActive()) {
+    return <>{children}</>;
+  }
 
   if (gate === "unconfigured") {
     return (

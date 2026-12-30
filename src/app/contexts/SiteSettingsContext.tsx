@@ -18,6 +18,8 @@ import {
   BRANDING_KEY,
   DEFAULT_BRANDING,
   legacyWorkspaceName,
+  isUploadBrandIcon,
+  parseBrandIcon,
   parseBranding,
   readBrandingCache,
   resolveBranding,
@@ -25,6 +27,12 @@ import {
   writeBrandingCache,
   type Branding,
 } from "../lib/branding";
+import { cleanupReplacedBrandIcon } from "../lib/brandingStorage";
+import {
+  brandingPreviewActive,
+  brandingPreviewScene,
+  brandingPreviewState,
+} from "../lib/brandingPreview";
 import { resolveStorybookOrigin } from "../lib/storybook";
 import { isSupabaseConfigured } from "../lib/supabase";
 
@@ -114,6 +122,9 @@ function statusFromSettings(settings: AiAssistSettings, configured = false): AiA
 }
 
 function initialBranding(): Branding {
+  if (brandingPreviewActive() && typeof window !== "undefined") {
+    return brandingPreviewState(brandingPreviewScene(window.location.search));
+  }
   return readBrandingCache() ?? DEFAULT_BRANDING;
 }
 
@@ -161,6 +172,11 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    if (brandingPreviewActive() && typeof window !== "undefined") {
+      setBranding(brandingPreviewState(brandingPreviewScene(window.location.search)));
+      setBrandingLoaded(true);
+      return;
+    }
     if (!isSupabaseConfigured) {
       setBranding(current => current ?? DEFAULT_BRANDING);
       setBrandingLoaded(true);
@@ -196,12 +212,22 @@ export function SiteSettingsProvider({ children }: { children: ReactNode }) {
 
   const saveBranding = useCallback(async (next: Branding) => {
     const resolved = resolveBranding({ stored: next });
+    const previous = parseBrandIcon(branding.icon);
+    if (brandingPreviewActive()) {
+      brandingRequest = Promise.resolve(resolved);
+      setBranding(resolved);
+      setBrandingLoaded(true);
+      return;
+    }
     await saveSiteSetting(BRANDING_KEY, serializeBranding(resolved));
     brandingRequest = Promise.resolve(resolved);
     setBranding(resolved);
     writeBrandingCache(resolved);
     setBrandingLoaded(true);
-  }, []);
+    if (isUploadBrandIcon(previous)) {
+      await cleanupReplacedBrandIcon(previous.path, resolved.icon);
+    }
+  }, [branding.icon]);
 
   const resolvedOrigin = useMemo(
     () => resolveStorybookOrigin(storybookUrl),

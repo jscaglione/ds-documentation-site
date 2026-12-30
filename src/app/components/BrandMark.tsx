@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   Aperture,
   Blocks,
@@ -21,7 +22,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
+  BRAND_MARK_SIZE,
+  BRAND_UPLOAD_MAX_WIDTH,
+  BRAND_UPLOAD_MAX_WIDTH_MOBILE,
   DEFAULT_BRAND_ICON,
+  brandingIconPublicUrl,
+  parseBrandIcon,
+  type BrandIcon,
   type BrandIconId,
 } from "../lib/branding";
 
@@ -60,12 +67,28 @@ export function DefaultBrandGlyph({ size = 16 }: { size?: number }) {
 
 export function BrandMark({
   icon,
-  size = 28,
+  size = BRAND_MARK_SIZE,
   glyphSize = 16,
 }: {
-  icon: BrandIconId;
+  icon: BrandIcon | BrandIconId;
   size?: number;
   glyphSize?: number;
+}) {
+  const parsed = parseBrandIcon(icon);
+  if (parsed.type === "upload") {
+    return <UploadedBrandMark icon={parsed} size={size} glyphSize={glyphSize} />;
+  }
+  return <PresetBrandMark icon={parsed.name} size={size} glyphSize={glyphSize} />;
+}
+
+function PresetBrandMark({
+  icon,
+  size,
+  glyphSize,
+}: {
+  icon: BrandIconId;
+  size: number;
+  glyphSize: number;
 }) {
   const Lucide = icon === DEFAULT_BRAND_ICON ? null : BRAND_LUCIDE_ICONS[icon];
   return (
@@ -81,5 +104,42 @@ export function BrandMark({
     >
       {Lucide ? <Lucide size={glyphSize} color="var(--primary-foreground)" aria-hidden="true" /> : <DefaultBrandGlyph size={glyphSize} />}
     </div>
+  );
+}
+
+function UploadedBrandMark({
+  icon,
+  size,
+  glyphSize,
+}: {
+  icon: Extract<BrandIcon, { type: "upload" }>;
+  size: number;
+  glyphSize: number;
+}) {
+  const [failed, setFailed] = useState(false);
+  const src = brandingIconPublicUrl(icon);
+  if (failed || !src) {
+    return <PresetBrandMark icon={DEFAULT_BRAND_ICON} size={size} glyphSize={glyphSize} />;
+  }
+  const aspect = icon.width && icon.height ? icon.width / icon.height : 1;
+  const maxWidth = `min(${BRAND_UPLOAD_MAX_WIDTH}px, ${BRAND_UPLOAD_MAX_WIDTH_MOBILE}px + 8vw)`;
+  return (
+    <img
+      src={src}
+      alt=""
+      data-brand-icon="upload"
+      data-brand-upload=""
+      height={size}
+      onError={() => setFailed(true)}
+      className="shrink-0"
+      style={{
+        height: size,
+        width: "auto",
+        maxWidth,
+        aspectRatio: Number.isFinite(aspect) ? String(aspect) : undefined,
+        objectFit: "contain",
+        display: "block",
+      }}
+    />
   );
 }

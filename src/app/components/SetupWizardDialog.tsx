@@ -14,8 +14,8 @@ import {
   type SetupStep,
   type SetupTemplate,
 } from "../lib/workspaceSetup";
-import { DEFAULT_BRAND_ICON, displayBrandVersion, isBrandIconId } from "../lib/branding";
-import { BrandIconPicker } from "./BrandIconPicker";
+import { displayBrandVersion, parseBrandIcon } from "../lib/branding";
+import { BrandIconUpload } from "./BrandIconUpload";
 import { BrandMark } from "./BrandMark";
 
 const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
@@ -102,7 +102,7 @@ export function SetupWizardDialog({
     onFinish({
       ...form,
       name: form.name.trim(),
-      icon: isBrandIconId(form.icon) ? form.icon : DEFAULT_BRAND_ICON,
+      icon: parseBrandIcon(form.icon),
       version: form.version.trim(),
     });
   }
@@ -283,8 +283,8 @@ export function SetupWizardDialog({
 
               <div>
                 <p id="setup-icon-label" style={{ ...labelStyle, marginBottom: 8 }}>Design system icon</p>
-                <BrandIconPicker
-                  value={isBrandIconId(form.icon) ? form.icon : DEFAULT_BRAND_ICON}
+                <BrandIconUpload
+                  value={parseBrandIcon(form.icon)}
                   labelledBy="setup-icon-label"
                   onChange={icon => patch({ icon })}
                 />
@@ -355,7 +355,7 @@ export function SetupWizardDialog({
               <SummaryRow label="Design system version" value={displayBrandVersion(form.version) ?? "Not set"} />
               <div className="flex items-baseline justify-between gap-4">
                 <span style={{ fontFamily: "var(--font-sans)", fontSize: "0.8125rem", color: "var(--muted-foreground)" }}>Design system icon</span>
-                <BrandMark icon={isBrandIconId(form.icon) ? form.icon : DEFAULT_BRAND_ICON} />
+                <BrandMark icon={parseBrandIcon(form.icon)} />
               </div>
               <SummaryRow label="Default theme" value={form.theme === "system" ? "System" : form.theme === "dark" ? "Dark" : "Light"} />
               <SummaryRow label="After finishing" value={form.openFigmaImport ? "Open Overview, then Figma Import" : "Open Overview"} />

@@ -6,6 +6,7 @@ import { useEditMode } from "../contexts/EditModeContext";
 import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import { useTheme } from "../contexts/ThemeContext";
 import { brandingFromSetup } from "../lib/branding";
+import { brandingPreviewActive, brandingPreviewScene, brandingPreviewState } from "../lib/brandingPreview";
 import { listDocComponentsForSearch } from "../lib/api";
 import {
   FIGMA_IMPORT_AFTER_SETUP_KEY,
@@ -53,6 +54,7 @@ export function SetupWizardHost({ children }: { children?: ReactNode }) {
     window.location.hostname,
     import.meta.env.DEV,
   );
+  const brandingPreview = brandingPreviewActive() && brandingPreviewScene(location.search) === "wizard";
 
   useEffect(() => {
     let cancelled = false;
@@ -66,13 +68,14 @@ export function SetupWizardHost({ children }: { children?: ReactNode }) {
   const initialized = isWorkspaceInitialized(getDocState(), importedCount);
 
   useEffect(() => {
-    if (!preview) return;
+    if (!preview && !brandingPreview) return;
     setRerun(false);
     setOpen(true);
-  }, [preview]);
+  }, [preview, brandingPreview]);
 
   useEffect(() => {
     if (preview) return;
+    if (brandingPreviewActive() && !brandingPreview) return;
     if (!importsReady) return;
     if (!shouldAutoTriggerSetup({
       isAdmin,
@@ -83,17 +86,17 @@ export function SetupWizardHost({ children }: { children?: ReactNode }) {
     })) return;
     setRerun(false);
     setOpen(true);
-  }, [preview, importsReady, isAdmin, authLoading, docLoading, initialized, dismissed]);
+  }, [preview, brandingPreview, importsReady, isAdmin, authLoading, docLoading, initialized, dismissed]);
 
   const closeWizard = useCallback(() => {
     setOpen(false);
     setError(null);
     setBusy(false);
-    if (!preview) {
+    if (!preview && !brandingPreview) {
       writeSessionFlag(SETUP_DISMISS_SESSION_KEY, true);
       setDismissed(true);
     }
-  }, [preview]);
+  }, [preview, brandingPreview]);
 
   const openWizard = useCallback((options?: { rerun?: boolean }) => {
     setError(null);
@@ -114,7 +117,7 @@ export function SetupWizardHost({ children }: { children?: ReactNode }) {
     setBusy(true);
     setError(null);
     try {
-      if (!preview) {
+      if (!preview && !brandingPreview) {
         await replaceDocState(result.state);
         await saveBranding(brandingFromSetup(result.branding));
       }
@@ -132,12 +135,18 @@ export function SetupWizardHost({ children }: { children?: ReactNode }) {
     } finally {
       setBusy(false);
     }
-  }, [getDocState, navigate, preview, replaceDocState, saveBranding, setChoice]);
+  }, [brandingPreview, getDocState, navigate, preview, replaceDocState, saveBranding, setChoice]);
 
   const previewStep = preview ? previewStepFromSearch(location.search) : null;
   const initialForm = useMemo(
-    () => (previewStep ? { step: previewStep } : undefined),
-    [previewStep],
+    () => {
+      if (brandingPreview) {
+        const previewBranding = brandingPreviewState("wizard");
+        return { step: 2 as const, name: previewBranding.name, icon: previewBranding.icon, version: previewBranding.version };
+      }
+      return previewStep ? { step: previewStep } : undefined;
+    },
+    [brandingPreview, previewStep],
   );
 
   const value = useMemo(() => ({ openWizard }), [openWizard]);

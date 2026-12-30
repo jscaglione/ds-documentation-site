@@ -5,11 +5,16 @@ import { useSiteSettings } from "../contexts/SiteSettingsContext";
 import {
   applyDocumentTitle,
   applyFavicon,
+  applyFaviconHref,
+  brandingIconPublicUrl,
   DEFAULT_BRAND_ICON,
   extractSvgInner,
+  faviconPngFromUrl,
   faviconSvgForIcon,
   formatDocumentTitle,
+  isUploadBrandIcon,
   pageTitleForPath,
+  parseBrandIcon,
 } from "../lib/branding";
 import { BRAND_LUCIDE_ICONS } from "./BrandMark";
 
@@ -30,12 +35,38 @@ function lucideInnerFor(icon: string): string | null {
 export function BrandingHead() {
   const { branding } = useSiteSettings();
   const location = useLocation();
+  const icon = parseBrandIcon(branding.icon);
 
   useEffect(() => {
     const page = pageTitleForPath(location.pathname, headingFromDocument());
     applyDocumentTitle(formatDocumentTitle(page, branding.name));
-    applyFavicon(faviconSvgForIcon(branding.icon, lucideInnerFor(branding.icon)));
-  }, [branding.icon, branding.name, location.pathname]);
+  }, [branding.name, location.pathname]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function syncFavicon() {
+      if (isUploadBrandIcon(icon)) {
+        const url = brandingIconPublicUrl(icon);
+        if (url) {
+          const png = await faviconPngFromUrl(url);
+          if (cancelled) return;
+          if (png) {
+            applyFaviconHref(png, "image/png");
+            return;
+          }
+          applyFaviconHref(url, icon.mime || "image/png");
+          return;
+        }
+      }
+      if (cancelled) return;
+      const preset = icon.type === "preset" ? icon.name : (icon.fallbackPreset ?? DEFAULT_BRAND_ICON);
+      applyFavicon(faviconSvgForIcon(preset, lucideInnerFor(preset)));
+    }
+    void syncFavicon();
+    return () => {
+      cancelled = true;
+    };
+  }, [icon]);
 
   useEffect(() => {
     if (typeof document === "undefined") return;

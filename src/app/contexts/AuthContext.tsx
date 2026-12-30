@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, useCallback, Re
 import type { Session } from "@supabase/supabase-js";
 import { supabase, isSupabaseConfigured, initialAuthCallback, Profile, UserRole, ApprovalStatus } from "../lib/supabase";
 import { authPermissions } from "../lib/accountApproval";
+import { brandingPreviewActive } from "../lib/brandingPreview";
 
 const RECOVERY_KEY = "ds-password-recovery";
 
@@ -85,9 +86,10 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [profile, setProfile] = useState<Profile | null>(null);
-  const [loading, setLoading] = useState(isSupabaseConfigured);
+  const previewAdmin = brandingPreviewActive();
+  const [session, setSession] = useState<Session | null>(previewAdmin ? PREVIEW_SESSION : null);
+  const [profile, setProfile] = useState<Profile | null>(previewAdmin ? PREVIEW_PROFILE : null);
+  const [loading, setLoading] = useState(previewAdmin ? false : isSupabaseConfigured);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const landingChecked = useRef(false);
 
@@ -128,6 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (previewAdmin) return;
     if (!supabase) return;
     const client = supabase;
     let cancelled = false;
@@ -161,7 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (typeof window !== "undefined") window.removeEventListener("focus", refreshProfile);
       sub.subscription.unsubscribe();
     };
-  }, [applyRecovery]);
+  }, [applyRecovery, previewAdmin]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) throw new Error("Supabase is not configured");
@@ -216,6 +219,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     </AuthContext.Provider>
   );
 }
+
+const PREVIEW_PROFILE: Profile = {
+  id: "preview-admin",
+  email: "preview-admin@localhost",
+  name: "Preview Admin",
+  role: "admin",
+  created_at: "2026-12-30T00:00:00.000Z",
+  approval_status: "approved",
+};
+
+const PREVIEW_SESSION = {
+  access_token: "preview",
+  refresh_token: "preview",
+  expires_in: 3600,
+  token_type: "bearer",
+  user: { id: "preview-admin" },
+} as Session;
 
 export function useAuth() {
   return useContext(AuthContext);
