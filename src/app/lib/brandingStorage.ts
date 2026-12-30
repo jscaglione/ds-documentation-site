@@ -6,7 +6,7 @@ import {
   type BrandIcon,
   type BrandUploadIcon,
 } from "./branding";
-import { prepareBrandIconFile, type BrandIconFileDeps, type PreparedBrandIcon } from "./brandingIconFile";
+import { brandIconSizeError, prepareBrandIconFile, type BrandIconFileDeps, type PreparedBrandIcon } from "./brandingIconFile";
 import { supabase } from "./supabase";
 
 export interface BrandingStorageClient {
@@ -122,7 +122,7 @@ function storageErrorMessage(message: string): string {
     return "Use a PNG, JPEG, or WebP image.";
   }
   if (/size|too large|maximum/i.test(message)) {
-    return "Use an image of 512 KB or smaller.";
+    return brandIconSizeError();
   }
   if (/row-level security|not authorized|403/i.test(message)) {
     return "Only admins can upload a branding icon.";

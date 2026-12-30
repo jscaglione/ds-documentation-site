@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   BRAND_ICON_MAX_BYTES,
+  BRAND_ICON_MAX_KB,
+  BRAND_ICON_MIN_SIZE,
+  BRAND_ICON_RECOMMENDED_SIZE,
   brandIconDimensionError,
   brandIconSizeError,
   brandIconTypeError,
+  brandIconUploadHelpText,
   prepareBrandIconFile,
   readRasterDimensions,
   readSvgDimensions,
   sniffBrandIconMime,
 } from "./brandingIconFile";
+import { BRAND_MARK_SIZE, BRAND_UPLOAD_MAX_WIDTH } from "./branding";
 
 function pngBytes(width: number, height: number): Uint8Array {
   const bytes = new Uint8Array(24);
@@ -43,6 +48,17 @@ function fileFrom(bytes: Uint8Array, name: string, type: string) {
 }
 
 describe("branding icon validation", () => {
+  it("builds the upload helper note from the validation and header constants", () => {
+    const note = brandIconUploadHelpText();
+    expect(note).toContain("PNG, JPEG, WebP, or SVG (converted to PNG)");
+    expect(note).toContain(`Max ${BRAND_ICON_MAX_KB} KB`);
+    expect(note).toContain(`At least ${BRAND_ICON_MIN_SIZE}×${BRAND_ICON_MIN_SIZE}`);
+    expect(note).toContain(`${BRAND_ICON_RECOMMENDED_SIZE}×${BRAND_ICON_RECOMMENDED_SIZE} square recommended`);
+    expect(note).toContain(`Shown ${BRAND_MARK_SIZE}px tall in the header`);
+    expect(note).toContain(`wide logos capped at ${BRAND_UPLOAD_MAX_WIDTH}px wide`);
+    expect(brandIconSizeError()).toContain(`${BRAND_ICON_MAX_KB} KB`);
+  });
+
   it("accepts PNG, JPEG, and WebP signatures and rejects other types", () => {
     expect(sniffBrandIconMime(pngBytes(256, 256), "image/png", "logo.png")).toBe("image/png");
     expect(sniffBrandIconMime(jpegBytes(128, 128), "image/jpeg", "logo.jpg")).toBe("image/jpeg");

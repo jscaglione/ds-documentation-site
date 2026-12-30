@@ -1,6 +1,9 @@
 /** Client-side checks for a branding icon upload. The bucket repeats size and type. */
 
+import { BRAND_MARK_SIZE, BRAND_UPLOAD_MAX_WIDTH } from "./branding";
+
 export const BRAND_ICON_MAX_BYTES = 512 * 1024;
+export const BRAND_ICON_MAX_KB = BRAND_ICON_MAX_BYTES / 1024;
 export const BRAND_ICON_MIN_SIZE = 64;
 export const BRAND_ICON_RECOMMENDED_SIZE = 256;
 export const BRAND_ICON_MAX_SIZE = 2048;
@@ -37,7 +40,12 @@ export function brandIconTypeError(): string {
 }
 
 export function brandIconSizeError(): string {
-  return "Use an image of 512 KB or smaller.";
+  return `Use an image of ${BRAND_ICON_MAX_KB} KB or smaller.`;
+}
+
+/** Helper copy for the upload control. Numbers come from the validation and header constants. */
+export function brandIconUploadHelpText(): string {
+  return `PNG, JPEG, WebP, or SVG (converted to PNG). Max ${BRAND_ICON_MAX_KB} KB. At least ${BRAND_ICON_MIN_SIZE}×${BRAND_ICON_MIN_SIZE}. ${BRAND_ICON_RECOMMENDED_SIZE}×${BRAND_ICON_RECOMMENDED_SIZE} square recommended. Shown ${BRAND_MARK_SIZE}px tall in the header, with wide logos capped at ${BRAND_UPLOAD_MAX_WIDTH}px wide.`;
 }
 
 export function brandIconDimensionError(width: number, height: number): string {

@@ -8,6 +8,7 @@ import { AuthContext } from "../contexts/AuthContext";
 import { EditModeContext } from "../contexts/EditModeContext";
 import { SiteSettingsContext } from "../contexts/SiteSettingsContext";
 import { DEFAULT_BRANDING, presetBrandIcon } from "../lib/branding";
+import { brandIconUploadHelpText } from "../lib/brandingIconFile";
 import { setPreviewBrandIconUrl } from "../lib/branding";
 import { TopBar } from "./TopBar";
 import { Sidebar } from "./Sidebar";
@@ -178,6 +179,9 @@ describe("admin branding settings", () => {
     expect(shown).toContain("Save branding");
     expect(shown).toContain("Upload a custom icon");
     expect(shown).toContain('data-branding-settings');
+    expect(shown).toContain(brandIconUploadHelpText());
+    expect(shown).toContain("data-brand-icon-help");
+    expect(shown).toMatch(/aria-describedby="[^"]+-help"/);
   });
 
   it("shows Replace and Remove when an uploaded icon is saved", () => {
@@ -251,6 +255,9 @@ describe("setup wizard branding", () => {
     expect(html).toContain('aria-label="Layers"');
     expect(html).toContain('data-brand-icon="Layers"');
     expect(html).toContain("Upload a custom icon");
+    expect(html).toContain(brandIconUploadHelpText());
+    expect(html).toContain("data-brand-icon-help");
+    expect(html).toMatch(/aria-describedby="[^"]+-help"/);
   });
 });
 

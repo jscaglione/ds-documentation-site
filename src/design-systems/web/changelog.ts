@@ -14,6 +14,7 @@ export const WEB_CHANGELOG: ChangelogEntry[] = [
           "PNG, JPEG, and WebP uploads are accepted up to 512 KB. SVG files are converted to PNG in the browser before they are stored. Images smaller than 64×64 pixels are rejected.",
           "The header shows an uploaded icon at the same height as the preset marks, keeps its aspect ratio, and caps the width so a wide logo cannot break the layout on a phone.",
           "The favicon is generated from the uploaded icon when the image can be drawn, and falls back to the preset favicon if the upload cannot be loaded.",
+          "The upload control in Settings and the setup wizard shows the file restrictions: PNG, JPEG, WebP, or SVG converted to PNG; 512 KB; at least 64×64; 256×256 square recommended; 28px tall in the header, with wide logos capped at 96px wide.",
         ],
       },
       {

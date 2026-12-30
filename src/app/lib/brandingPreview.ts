@@ -1,3 +1,4 @@
+import { brandIconDimensionError } from "./brandingIconFile";
 import { isSetupPreviewRequest } from "./workspaceSetup";
 import {
   parseBrandIcon,
@@ -77,7 +78,7 @@ export function brandingPreviewState(scene: BrandingPreviewScene): Branding {
 }
 
 export function brandingPreviewError(scene: BrandingPreviewScene): string | null {
-  return scene === "error" ? "Use an image at least 64×64 pixels. This file is 32×32." : null;
+  return scene === "error" ? brandIconDimensionError(32, 32) : null;
 }
 
 /** Reuse the wizard preview host check so a public host cannot open this. */

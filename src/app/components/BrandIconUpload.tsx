@@ -7,7 +7,7 @@ import {
   type BrandIcon,
   type BrandIconId,
 } from "../lib/branding";
-import { BRAND_ICON_ACCEPT } from "../lib/brandingIconFile";
+import { BRAND_ICON_ACCEPT, brandIconUploadHelpText } from "../lib/brandingIconFile";
 import {
   cleanupReplacedBrandIcon,
   replaceBrandIcon,
@@ -95,8 +95,8 @@ export function BrandIconUpload({
         <label htmlFor={inputId} style={labelStyle}>
           Upload a custom icon
         </label>
-        <p id={`${inputId}-help`} style={helpStyle}>
-          PNG, JPEG, or WebP, up to 512 KB. SVG files are converted to PNG. Use at least 64×64 pixels. A square image of 256×256 or larger works best.
+        <p id={`${inputId}-help`} data-brand-icon-help="" style={helpStyle}>
+          {brandIconUploadHelpText()}
         </p>
         <input
           ref={inputRef}
@@ -105,7 +105,7 @@ export function BrandIconUpload({
           accept={BRAND_ICON_ACCEPT}
           disabled={disabled || busy}
           aria-invalid={shownError ? true : undefined}
-          aria-describedby={shownError ? `${inputId}-error` : `${inputId}-help`}
+          aria-describedby={shownError ? `${inputId}-help ${inputId}-error` : `${inputId}-help`}
           onChange={event => { void onFile(event.target.files?.[0]); }}
           style={{
             fontFamily: "var(--font-sans)",
